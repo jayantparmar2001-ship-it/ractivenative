@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import { BASE_URL } from '../../config/env';
 
 export default function ServiceOptionsScreen({ route, navigation }) {
   const { categoryId } = route.params;
@@ -22,13 +23,7 @@ export default function ServiceOptionsScreen({ route, navigation }) {
   React.useEffect(() => {
     const fetchDetailedCategory = async () => {
       try {
-        const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
-        const baseUrl = isSecure 
-          ? 'https://golive-uplo.onrender.com'
-          : (typeof window !== 'undefined' && window.location.hostname) 
-            ? `http://${window.location.hostname}:8083` 
-            : 'http://localhost:8083';
-        const response = await fetch(`${baseUrl}/api/categories/id/${categoryId}`);
+        const response = await fetch(`${BASE_URL}/api/categories/id/${categoryId}`);
         if (response.ok) {
           const data = await response.json();
           setCategory(data);

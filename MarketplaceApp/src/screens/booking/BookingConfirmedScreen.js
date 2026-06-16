@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated,
+  View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated, Alert, Platform
 } from 'react-native';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import { useApp } from '../../context/AppContext';
 
 function ProAvatar({ name, color, size = 56 }) {
   const initials = name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?';
@@ -14,22 +15,80 @@ function ProAvatar({ name, color, size = 56 }) {
 }
 
 export default function BookingConfirmedScreen({ route, navigation }) {
-  const { booking } = route.params;
+  const { booking: initialBooking, bookingId } = route.params || {};
+  const [booking, setBooking] = useState(initialBooking || null);
   const scaleAnim = useState(new Animated.Value(0))[0];
+  const { fetchBookingById, cancelBooking } = useApp();
 
   useEffect(() => {
+    if (!booking && bookingId) {
+      fetchBookingById(bookingId).then(data => {
+        if (data) setBooking(data);
+      });
+    }
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (!booking) return;
     // Spring animation for checkmark
     Animated.spring(scaleAnim, {
       toValue: 1, tension: 80, friction: 6, useNativeDriver: true,
     }).start();
 
-    // Auto-redirect to Bookings page after 2.5 seconds
-    const redirectTimer = setTimeout(() => {
-      navigation.navigate('MainTabs', { screen: 'Bookings' });
-    }, 2500);
+    if (booking.status !== 'searching' && booking.status !== 'SEARCHING') {
+      // Normal behavior: Auto-redirect to Bookings page after 2.5 seconds
+      const redirectTimer = setTimeout(() => {
+        if (Platform.OS === 'web') {
+          window.location.href = '/bookings';
+        } else {
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainTabs', params: { screen: 'Bookings' } }],
+          });
+        }
+      }, 2500);
+      return () => clearTimeout(redirectTimer);
+    }
     
-    return () => clearTimeout(redirectTimer);
-  }, [navigation, scaleAnim]);
+    let isCancelled = false;
+    
+    // For SEARCHING status, poll the backend every 3 seconds
+    const interval = setInterval(async () => {
+      if (isCancelled) return;
+      const updated = await fetchBookingById(booking.id);
+      if (updated && updated.status !== 'searching' && updated.status !== 'SEARCHING') {
+        setBooking(updated);
+        clearInterval(interval);
+        setTimeout(() => {
+          if (Platform.OS === 'web') {
+            window.location.href = '/bookings';
+          } else {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'MainTabs', params: { screen: 'Bookings' } }],
+            });
+          }
+        }, 2000);
+      }
+    }, 3000);
+
+    // Cancel after 30 seconds if still searching
+    const timeout = setTimeout(async () => {
+      isCancelled = true;
+      clearInterval(interval);
+      await cancelBooking(booking.id);
+      Alert.alert("Timeout", "No professional is active for now. Your request has been cancelled.");
+      navigation.navigate('MainTabs', { screen: 'Home' });
+    }, 30000);
+
+    return () => {
+      isCancelled = true;
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [navigation, scaleAnim, booking?.id]);
+
+  if (!booking) return <SafeAreaView style={styles.safe}><View style={styles.container}><Text>Loading...</Text></View></SafeAreaView>;
 
   return (
     <SafeAreaView style={styles.safe}>

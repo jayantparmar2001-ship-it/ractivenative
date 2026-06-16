@@ -1,11 +1,55 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList, Switch, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, FlatList, Switch, TouchableOpacity, Platform } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
+import JobAlertModal from '../../components/JobAlertModal';
 
 export default function ProviderDashboardScreen({ navigation }) {
-  const { currentUser, bookings, updateProviderStatus, logout } = useApp();
+  const { currentUser, bookings, updateProviderStatus, logout, fetchAvailableBookings, acceptBooking } = useApp();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isAccepting, setIsAccepting] = useState(false);
+  const [incomingJob, setIncomingJob] = useState(null);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  useEffect(() => {
+    let interval;
+    if (currentUser?.isAvailable) {
+      interval = setInterval(async () => {
+        if (modalVisible || isAccepting) return; // Don't fetch if modal is already open or processing
+        const available = await fetchAvailableBookings(currentUser.id);
+        if (available && available.length > 0) {
+          setIncomingJob(available[0]);
+          setModalVisible(true);
+        }
+      }, 5000);
+    }
+    return () => clearInterval(interval);
+  }, [currentUser?.isAvailable, modalVisible, isAccepting]);
+
+  const isAcceptingRef = React.useRef(false);
+
+  const handleAcceptJob = async () => {
+    if (isAcceptingRef.current || !incomingJob) return;
+    isAcceptingRef.current = true;
+    setIsAccepting(true);
+    setModalVisible(false);
+    
+    const result = await acceptBooking(incomingJob.id, currentUser.id);
+    if (result.success) {
+      alert("Job Accepted! You can now see the user details.");
+    } else {
+      alert(result.error);
+    }
+    setIncomingJob(null);
+    setIsAccepting(false);
+    isAcceptingRef.current = false;
+  };
+
+  const handleDeclineJob = () => {
+    setModalVisible(false);
+    setIncomingJob(null);
+    // In a real system, you might want to log the decline or prevent showing this exact job again
+  };
 
   const toggleStatus = async () => {
     setIsUpdating(true);
@@ -71,6 +115,13 @@ export default function ProviderDashboardScreen({ navigation }) {
           </View>
         )}
       </View>
+
+      <JobAlertModal 
+        visible={modalVisible}
+        booking={incomingJob}
+        onAccept={handleAcceptJob}
+        onDecline={handleDeclineJob}
+      />
     </SafeAreaView>
   );
 }

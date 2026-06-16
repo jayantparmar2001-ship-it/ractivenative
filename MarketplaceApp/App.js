@@ -44,8 +44,10 @@ import ProfileScreen from './src/screens/tabs/ProfileScreen';
 // Booking Flow
 import ServiceOptionsScreen from './src/screens/booking/ServiceOptionsScreen';
 import BookingFlowScreen from './src/screens/booking/BookingFlowScreen';
-import OTPVerificationScreen from './src/screens/booking/OTPVerificationScreen';
+import SearchingProScreen from './src/screens/booking/SearchingProScreen';
+import PaymentScreen from './src/screens/booking/PaymentScreen';
 import BookingConfirmedScreen from './src/screens/booking/BookingConfirmedScreen';
+import OTPVerificationScreen from './src/screens/booking/OTPVerificationScreen';
 
 // Chat
 import ChatScreen from './src/screens/chat/ChatScreen';
@@ -184,6 +186,8 @@ function AppNavigator() {
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />
             <Stack.Screen name="ServiceOptions" component={ServiceOptionsScreen} />
             <Stack.Screen name="BookingFlow" component={BookingFlowScreen} />
+            <Stack.Screen name="SearchingPro" component={SearchingProScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="PaymentScreen" component={PaymentScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="BookingConfirmed" component={BookingConfirmedScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />

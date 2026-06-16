@@ -5,7 +5,6 @@ import {
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
-import PaymentModal from './PaymentModal';
 
 const STEPS = ['Schedule', 'Address', 'Confirm'];
 
@@ -44,7 +43,6 @@ export default function BookingFlowScreen({ route, navigation }) {
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [addressError, setAddressError] = useState(false);
-  const [showPayment, setShowPayment] = useState(false);
 
   const price = service.unit === 'hr' && duration ? service.price * duration : service.price;
 
@@ -72,13 +70,7 @@ export default function BookingFlowScreen({ route, navigation }) {
     }
   };
 
-  const handleConfirmClick = () => {
-    // Show the payment modal instead of directly booking
-    setShowPayment(true);
-  };
-
-  const handlePaymentSuccess = async () => {
-    setShowPayment(false);
+  const handleConfirmClick = async () => {
     setLoading(true);
     try {
       const bookingPayload = {
@@ -94,11 +86,16 @@ export default function BookingFlowScreen({ route, navigation }) {
       const booking = await createBooking(bookingPayload);
       setLoading(false);
       
-      // Navigate straight to the animation screen!
-      navigation.navigate('BookingConfirmed', { booking });
+      if (bookingType === 'instant') {
+        // Navigate straight to the searching animation screen!
+        navigation.navigate('SearchingPro', { bookingId: booking.id });
+      } else {
+        // For scheduled, proceed to payment before confirmation
+        navigation.navigate('PaymentScreen', { bookingId: booking.id });
+      }
     } catch (err) {
       setLoading(false);
-      Alert.alert('Error', 'Failed to create booking after payment. Please contact support.');
+      Alert.alert('Error', 'Failed to create booking. Please contact support.');
     }
   };
 
@@ -261,11 +258,11 @@ export default function BookingFlowScreen({ route, navigation }) {
                 <Text style={styles.priceValue}>₹{service.price}{service.unit === 'hr' ? `/hr` : ''}</Text>
               </View>
               {duration && (
-                <View style={styles.priceRow}>
-                  <Text style={styles.priceLabel}>Duration</Text>
-                  <Text style={styles.priceValue}>{duration} hr</Text>
-                </View>
-              )}
+               <View style={styles.priceRow}>
+                 <Text style={styles.priceLabel}>Duration</Text>
+                 <Text style={styles.priceValue}>{duration} hr</Text>
+               </View>
+             )}
               <View style={styles.priceDivider} />
               <View style={styles.priceRow}>
                 <Text style={styles.priceTotalLabel}>Total</Text>
@@ -301,13 +298,6 @@ export default function BookingFlowScreen({ route, navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* Payment Gateway Simulator */}
-      <PaymentModal 
-        visible={showPayment} 
-        amount={price} 
-        onClose={() => setShowPayment(false)} 
-        onSuccess={handlePaymentSuccess} 
-      />
     </SafeAreaView>
   );
 }

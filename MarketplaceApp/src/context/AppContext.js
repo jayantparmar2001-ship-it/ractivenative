@@ -1,15 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_BASE_URL } from '../config/env';
 
 const AppContext = createContext(null);
-
-const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
-
-export const API_BASE_URL = isSecure 
-  ? 'https://golive-uplo.onrender.com/api'
-  : (typeof window !== 'undefined' && window.location.hostname) 
-    ? `http://${window.location.hostname}:8083/api` 
-    : 'http://localhost:8083/api';
 
 export function AppProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -230,6 +223,49 @@ export function AppProvider({ children }) {
     }
   };
 
+  const fetchAvailableBookings = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/available?proId=${proId}`);
+      if (response.ok) {
+        return await response.json();
+      }
+      return [];
+    } catch (error) {
+      console.error("Failed to fetch available bookings:", error);
+      return [];
+    }
+  };
+
+  const acceptBooking = async (bookingId, proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/accept?proId=${proId}`, {
+        method: 'PATCH'
+      });
+      if (response.ok) {
+        // Refetch provider's bookings
+        fetchProviderBookings(proId);
+        return { success: true };
+      }
+      return { success: false, error: "Failed to accept booking. It may have been taken." };
+    } catch (error) {
+      console.error("Failed to accept booking:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const fetchBookingById = async (bookingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}`);
+      if (response.ok) {
+        return await response.json();
+      }
+      return null;
+    } catch (error) {
+      console.error("Failed to fetch booking details:", error);
+      return null;
+    }
+  };
+
   const deleteCategory = async (categoryId) => {
     try {
       const response = await fetch(`${API_BASE_URL}/categories/${categoryId}`, {
@@ -375,6 +411,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       currentUser, isAuthLoading, login, register, logout, demoLogin,
       providerLogin, updateProviderStatus, fetchProviderBookings,
+      fetchAvailableBookings, acceptBooking, fetchBookingById,
       bookings, activeBooking,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
       getUpcomingBookings, getPastBookings,
