@@ -24,7 +24,7 @@ export default function ServiceOptionsScreen({ route, navigation }) {
       try {
         const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
         const baseUrl = isSecure 
-          ? 'https://fb024c564b6c18.lhr.life'
+          ? 'https://golive-uplo.onrender.com'
           : (typeof window !== 'undefined' && window.location.hostname) 
             ? `http://${window.location.hostname}:8083` 
             : 'http://localhost:8083';

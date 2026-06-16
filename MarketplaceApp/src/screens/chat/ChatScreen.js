@@ -8,7 +8,7 @@ import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
 
 const API_BASE_URL = isSecure 
-  ? 'https://fb024c564b6c18.lhr.life/api'
+  ? 'https://golive-uplo.onrender.com/api'
   : (typeof window !== 'undefined' && window.location.hostname) 
     ? `http://${window.location.hostname}:8083/api` 
     : 'http://localhost:8083/api';

@@ -28,6 +28,10 @@
       "eas": {
         "projectId": "0b7dba76-6a17-4eac-bab2-0bf730f21f89"
       }
+    },
+    "runtimeVersion": "exposdk:56.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/0b7dba76-6a17-4eac-bab2-0bf730f21f89"
     }
   }
 }
