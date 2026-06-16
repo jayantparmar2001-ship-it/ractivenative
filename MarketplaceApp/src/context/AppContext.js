@@ -108,6 +108,47 @@ export function AppProvider({ children }) {
     }
   };
 
+  const providerLogin = async (email, password) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/pro/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!response.ok) {
+        return { success: false, error: "Invalid credentials" };
+      }
+      const user = await response.json();
+      setCurrentUser(user);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(user));
+      fetchProviderBookings(user.id);
+      return { success: true, user };
+    } catch (error) {
+      console.error("Provider login failed:", error);
+      return { success: false, error: "Network Error: Could not reach backend" };
+    }
+  };
+
+  const updateProviderStatus = async (proId, isAvailable) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isAvailable }),
+      });
+      if (response.ok) {
+        const updatedPro = await response.json();
+        setCurrentUser(updatedPro);
+        await AsyncStorage.setItem('@currentUser', JSON.stringify(updatedPro));
+        return { success: true };
+      }
+      return { success: false, error: "Failed to update status" };
+    } catch (error) {
+      console.error("Failed to update status:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
   const demoLogin = () => {
     const demoUser = {
       id: 9999,
@@ -146,6 +187,10 @@ export function AppProvider({ children }) {
   // --- Booking ---
   const fetchUserBookings = async (userId, cats = categories) => {
     try {
+      // Check if current user is a provider (has isAvailable property)
+      if (currentUser && currentUser.isAvailable !== undefined) {
+          return fetchProviderBookings(userId, cats);
+      }
       const response = await fetch(`${API_BASE_URL}/bookings/user/${userId}`);
       if (response.ok) {
         const data = await response.json();
@@ -163,6 +208,25 @@ export function AppProvider({ children }) {
       }
     } catch (error) {
       console.error("Failed to fetch bookings:", error);
+    }
+  };
+
+  const fetchProviderBookings = async (proId, cats = categories) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/pro/${proId}`);
+      if (response.ok) {
+        const data = await response.json();
+        const mappedData = data.map(b => ({
+          ...b,
+          status: b.status.toLowerCase(),
+          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+        }));
+        setBookings(mappedData);
+      }
+    } catch (error) {
+      console.error("Failed to fetch provider bookings:", error);
     }
   };
 
@@ -310,6 +374,7 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider value={{
       currentUser, isAuthLoading, login, register, logout, demoLogin,
+      providerLogin, updateProviderStatus, fetchProviderBookings,
       bookings, activeBooking,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
       getUpcomingBookings, getPastBookings,

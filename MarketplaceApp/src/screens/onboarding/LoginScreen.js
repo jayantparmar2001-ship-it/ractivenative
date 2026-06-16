@@ -7,12 +7,25 @@ import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 
 export default function LoginScreen({ navigation }) {
-  const { requestBookingOTP, demoLogin } = useApp();
+  const { requestBookingOTP, demoLogin, providerLogin } = useApp();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [isProvider, setIsProvider] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
+    if (isProvider) {
+      if (!email || !password) return;
+      setLoading(true);
+      const result = await providerLogin(email, password);
+      setLoading(false);
+      if (!result.success) {
+        alert(result.error || "Failed to log in as provider");
+      }
+      return;
+    }
+
     if (!email || !email.includes('@') || !name.trim()) return;
     setLoading(true);
 
@@ -72,17 +85,31 @@ export default function LoginScreen({ navigation }) {
           {/* Input section */}
           <View style={styles.inputSection}>
 
-            
-            <View style={styles.phoneRow}>
-              <TextInput
-                style={styles.phoneInput}
-                placeholder="Your Name"
-                placeholderTextColor={COLORS.textMuted}
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-              />
-            </View>
+            <TouchableOpacity 
+              style={{flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md}}
+              onPress={() => setIsProvider(!isProvider)}
+            >
+              <View style={{
+                width: 20, height: 20, borderRadius: 4, borderWidth: 1, borderColor: COLORS.primary,
+                marginRight: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: isProvider ? COLORS.primary : 'transparent'
+              }}>
+                {isProvider && <Text style={{color: 'white', fontSize: 12}}>✓</Text>}
+              </View>
+              <Text style={{color: COLORS.textPrimary, fontSize: 14}}>Business</Text>
+            </TouchableOpacity>
+
+            {!isProvider && (
+              <View style={styles.phoneRow}>
+                <TextInput
+                  style={styles.phoneInput}
+                  placeholder="Your Name"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={name}
+                  onChangeText={setName}
+                  autoCapitalize="words"
+                />
+              </View>
+            )}
 
             <View style={styles.phoneRow}>
               <TextInput
@@ -96,15 +123,28 @@ export default function LoginScreen({ navigation }) {
               />
             </View>
 
+            {isProvider && (
+              <View style={styles.phoneRow}>
+                <TextInput
+                  style={styles.phoneInput}
+                  placeholder="Password"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                />
+              </View>
+            )}
+
             <TouchableOpacity
-              style={[styles.btn, (!email || !email.includes('@') || !name.trim()) && styles.btnDisabled]}
+              style={[styles.btn, (isProvider ? (!email || !password) : (!email || !email.includes('@') || !name.trim())) && styles.btnDisabled]}
               onPress={handleLogin}
-              disabled={!email || !email.includes('@') || !name.trim() || loading}
+              disabled={(isProvider ? (!email || !password) : (!email || !email.includes('@') || !name.trim())) || loading}
             >
-              <Text style={styles.btnText}>{loading ? 'Verifying…' : 'Continue →'}</Text>
+              <Text style={styles.btnText}>{loading ? (isProvider ? 'Logging in…' : 'Verifying…') : 'Continue →'}</Text>
             </TouchableOpacity>
 
-            <Text style={styles.otpNote}>We'll use this to send booking confirmations</Text>
+            {!isProvider && <Text style={styles.otpNote}>We'll use this to send booking confirmations</Text>}
           </View>
 
 

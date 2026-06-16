@@ -30,6 +30,7 @@ if (Platform.OS === 'web') {
 
 import { AppProvider, useApp } from './src/context/AppContext';
 import { COLORS, RADIUS } from './src/components/theme';
+import LogoLoader from './src/components/LogoLoader';
 
 // Onboarding
 import OnboardingScreen from './src/screens/onboarding/OnboardingScreen';
@@ -53,6 +54,9 @@ import ChatScreen from './src/screens/chat/ChatScreen';
 import AdminDashboardScreen from './src/screens/admin/AdminDashboardScreen';
 import CreateCategoryScreen from './src/screens/admin/CreateCategoryScreen';
 import CreateServiceScreen from './src/screens/admin/CreateServiceScreen';
+
+// Provider
+import ProviderDashboardScreen from './src/screens/provider/ProviderDashboardScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -151,8 +155,8 @@ function AppNavigator() {
   if (isAuthLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ fontSize: 60, marginBottom: 16 }}>🏠</Text>
-        <Text style={{ fontSize: 24, fontWeight: '900', color: COLORS.primary }}>GharSeva</Text>
+        <LogoLoader />
+        <Text style={{ fontSize: 24, fontWeight: '900', color: COLORS.primary, marginTop: 16 }}>GharSeva</Text>
       </View>
     );
   }
@@ -171,6 +175,10 @@ function AppNavigator() {
               <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} options={{ animation: 'slide_from_bottom' }} />
             </>
           )
+        ) : currentUser.isAvailable !== undefined ? (
+          <>
+            <Stack.Screen name="ProviderDashboard" component={ProviderDashboardScreen} options={{ animation: 'fade' }} />
+          </>
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import LogoLoader from '../../components/LogoLoader';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -114,7 +115,7 @@ function HomeScreenContent({ navigation }) {
           </View>
 
           {isCategoriesLoading ? (
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginTop: 20 }} />
+            <LogoLoader />
           ) : (
             <>
               <View style={styles.tileGrid}>
