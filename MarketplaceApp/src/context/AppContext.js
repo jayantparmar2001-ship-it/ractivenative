@@ -1,0 +1,324 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const AppContext = createContext(null);
+
+const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
+
+export const API_BASE_URL = isSecure 
+  ? 'https://fb024c564b6c18.lhr.life/api'
+  : (typeof window !== 'undefined' && window.location.hostname) 
+    ? `http://${window.location.hostname}:8083/api` 
+    : 'http://localhost:8083/api';
+
+export function AppProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [activeBooking, setActiveBooking] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  useEffect(() => {
+    fetchCategories();
+    loadStoredUser();
+  }, []);
+
+  const loadStoredUser = async () => {
+    try {
+      const storedUser = await AsyncStorage.getItem('@currentUser');
+      if (storedUser) {
+        const user = JSON.parse(storedUser);
+        setCurrentUser(user);
+        fetchUserBookings(user.id);
+      }
+    } catch (error) {
+      console.error("Failed to load user from storage:", error);
+    } finally {
+      setIsAuthLoading(false);
+    }
+  };
+
+  const fetchCategories = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/categories`);
+      if (response.ok) {
+        const data = await response.json();
+        setCategories(data);
+      }
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+    } finally {
+      setIsCategoriesLoading(false);
+    }
+  };
+
+  // --- Auth ---
+  const login = async (email, password) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // The backend expects the user identifier in the "phone" field
+        body: JSON.stringify({ phone: email }),
+      });
+      if (!response.ok) {
+        return { success: false, error: "Invalid credentials or backend error" };
+      }
+      const user = await response.json();
+      setCurrentUser(user);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(user));
+      fetchUserBookings(user.id);
+      return { success: true, user };
+    } catch (error) {
+      console.error("Login failed:", error);
+      return { success: false, error: "Network Error: Could not reach backend" };
+    }
+  };
+
+  const register = async (name, email, phone, password, role) => {
+    try {
+      // Fallback: If backend doesn't support the new fields, just use login to register/auth
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: email }),
+      });
+      if (!response.ok) {
+        return { success: false, error: "Backend failed to process request" };
+      }
+      const user = await response.json();
+      setCurrentUser(user);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(user));
+      return { success: true, user };
+    } catch (error) {
+      console.error("Registration failed:", error);
+      return { success: false, error: "Network Error: Could not reach backend" };
+    }
+  };
+
+  const logout = async () => {
+    setCurrentUser(null);
+    setBookings([]);
+    setActiveBooking(null);
+    try {
+      await AsyncStorage.removeItem('@currentUser');
+    } catch (error) {
+      console.error("Failed to clear storage:", error);
+    }
+  };
+
+  const demoLogin = () => {
+    const demoUser = {
+      id: 9999,
+      name: "Demo User",
+      email: "demo@example.com",
+      phone: "+1234567890",
+      avatarColor: "#6C63FF",
+      address: "123 Demo Street, Silicon Valley"
+    };
+    setCurrentUser(demoUser);
+    // Add a dummy active booking for demo
+    const dummyBooking = {
+      id: "demo-booking-1",
+      categoryId: "cleaning",
+      categoryIcon: "🧹",
+      categoryColor: "#FF6B6B",
+      serviceName: "Deep Home Cleaning",
+      status: "active",
+      pro: {
+        name: "Alex Smith",
+        rating: 4.9,
+        eta: "10 mins",
+        color: "#4CAF50"
+      },
+      price: 1500,
+      address: demoUser.address
+    };
+    
+    // Save demo user so it persists
+    AsyncStorage.setItem('@currentUser', JSON.stringify(demoUser)).catch(console.error);
+    
+    setBookings([dummyBooking]);
+    setActiveBooking(dummyBooking);
+  };
+
+  // --- Booking ---
+  const fetchUserBookings = async (userId, cats = categories) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/user/${userId}`);
+      if (response.ok) {
+        const data = await response.json();
+        const mappedData = data.map(b => ({
+          ...b,
+          status: b.status.toLowerCase(),
+          // we need to look up category details for rendering
+          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+        }));
+        setBookings(mappedData);
+        const active = mappedData.find(b => b.status === 'active' || b.status === 'searching');
+        setActiveBooking(active || null);
+      }
+    } catch (error) {
+      console.error("Failed to fetch bookings:", error);
+    }
+  };
+
+  const deleteCategory = async (categoryId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/categories/${categoryId}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        fetchCategories();
+        return { success: true };
+      }
+      return { success: false, error: 'Failed' };
+    } catch (error) {
+      console.error("Failed to delete category:", error);
+      return { success: false, error: error.message };
+    }
+  };
+
+  const deleteService = async (serviceId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/services/${serviceId}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        fetchCategories();
+        return { success: true };
+      }
+      return { success: false, error: 'Failed' };
+    } catch (error) {
+      console.error("Failed to delete service:", error);
+      return { success: false, error: error.message };
+    }
+  };
+
+  const createBooking = async ({ category, service, scheduledDate, scheduledTime, duration, address, notes }) => {
+    const price = service.unit === 'hr' && duration ? service.price * duration : service.price;
+
+    const payload = {
+      user: { id: currentUser.id },
+      categoryId: category.id,
+      serviceId: service.id,
+      type: scheduledDate ? 'SCHEDULED' : 'INSTANT',
+      scheduledDate: scheduledDate || null,
+      scheduledTime: scheduledTime || null,
+      duration: duration || null,
+      price,
+      address: address || currentUser.address,
+      notes
+    };
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const newBooking = await response.json();
+
+      const enhancedBooking = {
+        ...newBooking,
+        status: newBooking.status.toLowerCase(),
+        categoryIcon: category.icon,
+        categoryColor: category.color,
+        serviceName: service.name,
+      };
+
+      setBookings(prev => [enhancedBooking, ...prev]);
+
+      if (!scheduledDate) {
+        setActiveBooking(enhancedBooking);
+      }
+      return enhancedBooking;
+    } catch (error) {
+      console.error("Failed to create booking:", error);
+      throw error;
+    }
+  };
+
+  const cancelBooking = async (bookingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/cancel`, {
+        method: 'PATCH',
+      });
+      if (response.ok) {
+        setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status: 'cancelled' } : b));
+        if (activeBooking?.id === bookingId) setActiveBooking(null);
+      }
+    } catch (error) {
+      console.error("Failed to cancel booking:", error);
+    }
+  };
+
+  const requestBookingOTP = async (email) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/request-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      return { success: false, error: "Failed to send OTP" };
+    } catch (error) {
+      console.error("Failed to request OTP:", error);
+      return { success: false, error: error.message };
+    }
+  };
+
+  const verifyBookingOTP = async (email, otp, latitude = null, longitude = null, name = null) => {
+    try {
+      const payload = { email, otp };
+      if (latitude !== null && longitude !== null) {
+        payload.latitude = latitude.toString();
+        payload.longitude = longitude.toString();
+      }
+      if (name !== null) {
+        payload.name = name;
+      }
+      const response = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        const user = await response.json();
+        setCurrentUser(user);
+        await AsyncStorage.setItem('@currentUser', JSON.stringify(user));
+        fetchUserBookings(user.id);
+        return { success: true, user };
+      }
+      return { success: false, error: "Invalid OTP" };
+    } catch (error) {
+      console.error("Failed to verify OTP:", error);
+      return { success: false, error: error.message };
+    }
+  };
+
+  // Helper getters
+  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'searching');
+  const getPastBookings = () => bookings.filter(b => b.status === 'completed' || b.status === 'cancelled');
+
+  return (
+    <AppContext.Provider value={{
+      currentUser, isAuthLoading, login, register, logout, demoLogin,
+      bookings, activeBooking,
+      createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
+      getUpcomingBookings, getPastBookings,
+      categories, isCategoriesLoading, fetchCategories,
+      deleteCategory, deleteService
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export const useApp = () => useContext(AppContext);
