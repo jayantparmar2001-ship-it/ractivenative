@@ -6,6 +6,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 import { BASE_URL } from '../../config/env';
+import { ServiceOptionsSkeleton } from '../../components/Skeleton';
 
 export default function ServiceOptionsScreen({ route, navigation }) {
   const { categoryId } = route.params;
@@ -38,11 +39,7 @@ export default function ServiceOptionsScreen({ route, navigation }) {
   }, [categoryId]);
 
   if (loading) {
-    return (
-      <SafeAreaView style={[styles.safe, { justifyContent: 'center', alignItems: 'center' }]}>
-        <Text style={{ color: COLORS.textSecondary }}>Loading details...</Text>
-      </SafeAreaView>
-    );
+    return <ServiceOptionsSkeleton />;
   }
 
   if (!category) return null;

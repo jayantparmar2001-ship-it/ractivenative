@@ -6,6 +6,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 import LogoLoader from '../../components/LogoLoader';
+import { CategoryGridSkeleton } from '../../components/Skeleton';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -115,7 +116,7 @@ function HomeScreenContent({ navigation }) {
           </View>
 
           {isCategoriesLoading ? (
-            <LogoLoader />
+            <CategoryGridSkeleton />
           ) : (
             <>
               <View style={styles.tileGrid}>

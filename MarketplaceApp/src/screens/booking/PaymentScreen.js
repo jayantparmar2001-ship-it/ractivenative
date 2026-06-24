@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ActivityIndicat
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../config/env';
+import { PaymentScreenSkeleton } from '../../components/Skeleton';
 
 export default function PaymentScreen({ route, navigation }) {
   const { bookingId, booking: initialBooking } = route.params || {};
@@ -91,7 +92,7 @@ export default function PaymentScreen({ route, navigation }) {
     }
   };
 
-  if (!booking) return <SafeAreaView style={styles.safe}><ActivityIndicator style={{marginTop: 50}} /></SafeAreaView>;
+  if (!booking) return <PaymentScreenSkeleton />;
 
   return (
     <SafeAreaView style={styles.safe}>

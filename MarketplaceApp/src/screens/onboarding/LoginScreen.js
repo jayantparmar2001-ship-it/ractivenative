@@ -11,6 +11,7 @@ export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isProvider, setIsProvider] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -124,15 +125,21 @@ export default function LoginScreen({ navigation }) {
             </View>
 
             {isProvider && (
-              <View style={styles.phoneRow}>
+              <View style={styles.passwordContainer}>
                 <TextInput
-                  style={styles.phoneInput}
+                  style={styles.passwordInput}
                   placeholder="Password"
                   placeholderTextColor={COLORS.textMuted}
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
                 />
+                <TouchableOpacity
+                  style={styles.eyeIconContainer}
+                  onPress={() => setShowPassword(!showPassword)}
+                >
+                  <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
+                </TouchableOpacity>
               </View>
             )}
 
@@ -204,6 +211,23 @@ const styles = StyleSheet.create({
   btnDisabled: { backgroundColor: COLORS.border, shadowOpacity: 0 },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
   otpNote: { fontSize: 12, color: COLORS.textMuted, textAlign: 'center', marginTop: SPACING.sm },
+  passwordContainer: {
+    flexDirection: 'row', alignItems: 'center',
+    backgroundColor: COLORS.bg, borderRadius: RADIUS.md,
+    borderWidth: 1, borderColor: COLORS.primary + '20',
+    marginBottom: SPACING.md,
+  },
+  passwordInput: {
+    flex: 1, paddingHorizontal: SPACING.md, paddingVertical: 14,
+    fontSize: 18, fontWeight: '600', color: COLORS.textPrimary,
+    letterSpacing: 1,
+  },
+  eyeIconContainer: {
+    padding: SPACING.md,
+  },
+  eyeIcon: {
+    fontSize: 16,
+  },
 
   terms: { fontSize: 12, color: COLORS.textMuted, textAlign: 'center', lineHeight: 18 },
   termsLink: { color: COLORS.primary, fontWeight: '600' },

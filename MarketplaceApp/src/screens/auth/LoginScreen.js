@@ -10,6 +10,7 @@ export default function LoginScreen({ navigation }) {
   const { login } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
@@ -58,14 +59,22 @@ export default function LoginScreen({ navigation }) {
             />
 
             <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="••••••••"
-              placeholderTextColor={COLORS.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="••••••••"
+                placeholderTextColor={COLORS.textMuted}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                style={styles.eyeIconContainer}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity style={styles.btn} onPress={handleLogin} disabled={loading}>
               <Text style={styles.btnText}>{loading ? 'Signing in…' : 'Sign In'}</Text>
@@ -118,6 +127,27 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark, borderRadius: RADIUS.md, padding: SPACING.md,
     color: COLORS.textPrimary, fontSize: 15, borderWidth: 1, borderColor: COLORS.darkBorder,
     marginBottom: SPACING.md,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.dark,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.darkBorder,
+    marginBottom: SPACING.md,
+  },
+  passwordInput: {
+    flex: 1,
+    padding: SPACING.md,
+    color: COLORS.textPrimary,
+    fontSize: 15,
+  },
+  eyeIconContainer: {
+    padding: SPACING.md,
+  },
+  eyeIcon: {
+    fontSize: 16,
   },
   btn: {
     backgroundColor: COLORS.primary, borderRadius: RADIUS.md, padding: SPACING.md,
