@@ -4,6 +4,7 @@ import {
   TextInput, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
+import { API_BASE_URL } from '../../config/env';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 
 export default function LoginScreen({ navigation }) {
@@ -37,7 +38,7 @@ export default function LoginScreen({ navigation }) {
       if (result.success) {
         navigation.navigate('OTPVerification', { email, lat, lng, name: name.trim() });
       } else {
-        alert("Failed to send OTP. Please check your network or try again.");
+        alert("Failed to send OTP: " + (result.error || "Unknown error") + " | " + API_BASE_URL);
       }
     };
 
