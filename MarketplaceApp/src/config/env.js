@@ -1,7 +1,7 @@
 // src/config/env.js
 import { Platform } from 'react-native';
 
-export const APP_ENV = 'production'; // 'local' | 'production'
+export const APP_ENV = 'local'; // 'local' | 'production'
 
 const PROD_URL = 'https://golive-uplo.onrender.com/api';
 

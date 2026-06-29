@@ -236,6 +236,48 @@ export function AppProvider({ children }) {
     }
   };
 
+  const startBooking = async (bookingId, proId, otp) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/start?proId=${proId}&otp=${otp}`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        // refresh bookings
+        if (currentUser?.isAvailable !== undefined) {
+          fetchProviderBookings(currentUser.id, categories);
+        }
+        return { success: true, booking: data };
+      } else {
+        const errorData = await response.json();
+        return { success: false, error: errorData.message || 'Invalid OTP' };
+      }
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const completeBooking = async (bookingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/complete`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        // refresh bookings
+        if (currentUser) {
+          fetchUserBookings(currentUser.id, categories);
+        }
+        return { success: true, booking: data };
+      } else {
+        const errorData = await response.json();
+        return { success: false, error: errorData.message || 'Failed to complete job' };
+      }
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
   const acceptBooking = async (bookingId, proId) => {
     try {
       const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/accept?proId=${proId}`, {
@@ -411,7 +453,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       currentUser, isAuthLoading, login, register, logout, demoLogin,
       providerLogin, updateProviderStatus, fetchProviderBookings,
-      fetchAvailableBookings, acceptBooking, fetchBookingById,
+      fetchAvailableBookings, acceptBooking, startBooking, completeBooking, fetchBookingById,
       bookings, activeBooking,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
       getUpcomingBookings, getPastBookings,

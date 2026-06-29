@@ -62,15 +62,30 @@ function ServiceManageCard({ service, onToggle, onDelete, onView }) {
 }
 
 export default function DashboardScreen({ navigation }) {
-  const { currentUser, getMyServices, getMyOrders, updateService, deleteService } = useApp();
+  const { currentUser, getUpcomingBookings, updateService, deleteService, completeBooking } = useApp();
 
   const isProvider = currentUser?.role === 'provider';
-  const myServices = getMyServices();
-  const myOrders = getMyOrders();
+  // Mock myServices for now since getMyServices is not in AppContext
+  const myServices = []; 
+  const myOrders = getUpcomingBookings ? getUpcomingBookings() : [];
 
   const handleToggle = (service) => {
     const newStatus = service.status === 'published' ? 'draft' : 'published';
     updateService(service.id, { status: newStatus });
+  };
+
+  const handleCompleteJob = async (orderId) => {
+    Alert.alert('Complete Job', 'Are you sure the job is finished?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Yes, Complete', onPress: async () => {
+          const result = await completeBooking(orderId);
+          if (result.success) {
+            Alert.alert('Feedback Sent!', 'Thank you! The provider has been notified.');
+          } else {
+            Alert.alert('Error', result.error);
+          }
+      }}
+    ]);
   };
 
   const handleDelete = (service) => {
@@ -181,9 +196,25 @@ export default function DashboardScreen({ navigation }) {
                     </View>
                     <Text style={styles.orderTitle}>{order.serviceTitle}</Text>
                     <View style={styles.orderFooter}>
-                      <Text style={styles.orderDelivery}>📅 Due: {order.deliveryDate}</Text>
+                      <Text style={styles.orderDelivery}>📅 Due: {order.deliveryDate || order.scheduledDate || 'ASAP'}</Text>
                       <Text style={styles.orderPrice}>₹{order.price}</Text>
                     </View>
+                    
+                    {order.status === 'active' && order.startOtp && (
+                      <View style={styles.otpBox}>
+                        <Text style={styles.otpLabel}>Give this OTP to your pro to start:</Text>
+                        <Text style={styles.otpValue}>{order.startOtp}</Text>
+                      </View>
+                    )}
+                    
+                    {order.status === 'in_progress' && (
+                      <TouchableOpacity 
+                        style={styles.completeBtn}
+                        onPress={() => handleCompleteJob(order.id)}
+                      >
+                        <Text style={styles.completeBtnText}>✓ Mark Complete</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 );
               })
@@ -266,4 +297,18 @@ const styles = StyleSheet.create({
   orderFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderDelivery: { fontSize: 12, color: COLORS.textMuted },
   orderPrice: { fontSize: 16, fontWeight: '800', color: COLORS.primary },
+  
+  otpBox: { 
+    marginTop: SPACING.md, padding: SPACING.md, 
+    backgroundColor: COLORS.warning + '15', borderRadius: RADIUS.md, 
+    borderWidth: 1, borderColor: COLORS.warning + '40', alignItems: 'center' 
+  },
+  otpLabel: { fontSize: 12, color: COLORS.warning, fontWeight: '600', marginBottom: 4 },
+  otpValue: { fontSize: 24, fontWeight: '800', color: COLORS.warning, letterSpacing: 4 },
+  
+  completeBtn: { 
+    marginTop: SPACING.md, backgroundColor: COLORS.success, 
+    borderRadius: RADIUS.md, padding: SPACING.md, alignItems: 'center' 
+  },
+  completeBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 }
 });

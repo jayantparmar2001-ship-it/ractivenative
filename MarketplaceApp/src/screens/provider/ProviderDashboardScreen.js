@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList, Switch, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, FlatList, Switch, TouchableOpacity, Platform, TextInput } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import JobAlertModal from '../../components/JobAlertModal';
 
 export default function ProviderDashboardScreen({ navigation }) {
-  const { currentUser, bookings, updateProviderStatus, logout, fetchAvailableBookings, acceptBooking } = useApp();
+  const { currentUser, bookings, updateProviderStatus, logout, fetchAvailableBookings, acceptBooking, startBooking } = useApp();
   const [isUpdating, setIsUpdating] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [incomingJob, setIncomingJob] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [otpInputs, setOtpInputs] = useState({});
 
   useEffect(() => {
     let interval;
@@ -61,6 +62,20 @@ export default function ProviderDashboardScreen({ navigation }) {
     }
   };
 
+  const handleStartJob = async (bookingId) => {
+    const otp = otpInputs[bookingId];
+    if (!otp || otp.length !== 4) {
+      alert("Please enter the 4-digit OTP provided by the user.");
+      return;
+    }
+    const result = await startBooking(bookingId, currentUser.id, otp);
+    if (result.success) {
+      alert("Job Started successfully!");
+    } else {
+      alert(result.error);
+    }
+  };
+
   const renderBooking = ({ item }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -73,6 +88,32 @@ export default function ProviderDashboardScreen({ navigation }) {
       <Text style={styles.address}>📍 {item.address}</Text>
       <Text style={styles.price}>₹{item.price}</Text>
       {item.notes ? <Text style={styles.notes}>📝 {item.notes}</Text> : null}
+      
+      {item.status === 'active' && (
+        <View style={styles.otpSection}>
+          <TextInput
+            style={styles.otpInput}
+            placeholder="Enter User OTP"
+            placeholderTextColor={COLORS.textMuted}
+            keyboardType="number-pad"
+            maxLength={4}
+            value={otpInputs[item.id] || ''}
+            onChangeText={(text) => setOtpInputs({...otpInputs, [item.id]: text})}
+          />
+          <TouchableOpacity 
+            style={styles.startBtn}
+            onPress={() => handleStartJob(item.id)}
+          >
+            <Text style={styles.startBtnText}>Start Job</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      
+      {item.status === 'in_progress' && (
+        <View style={styles.inProgressSection}>
+          <Text style={styles.inProgressText}>Job is currently In Progress</Text>
+        </View>
+      )}
     </View>
   );
 
@@ -164,5 +205,18 @@ const styles = StyleSheet.create({
   
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
   emptyIcon: { fontSize: 40, marginBottom: 12 },
-  emptyText: { fontSize: 16, color: COLORS.textSecondary, fontWeight: '500' }
+  emptyText: { fontSize: 16, color: COLORS.textSecondary, fontWeight: '500' },
+  
+  otpSection: { flexDirection: 'row', marginTop: SPACING.md, gap: 10, alignItems: 'center' },
+  otpInput: {
+    flex: 1, backgroundColor: COLORS.bg, borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md, paddingVertical: 8,
+    borderWidth: 1, borderColor: COLORS.border, color: COLORS.textPrimary,
+    fontSize: 16, letterSpacing: 2, textAlign: 'center'
+  },
+  startBtn: { backgroundColor: COLORS.success, paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADIUS.sm },
+  startBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  
+  inProgressSection: { marginTop: SPACING.md, padding: SPACING.sm, backgroundColor: COLORS.primary + '20', borderRadius: RADIUS.sm, alignItems: 'center' },
+  inProgressText: { color: COLORS.primary, fontWeight: '700', fontSize: 14 }
 });
