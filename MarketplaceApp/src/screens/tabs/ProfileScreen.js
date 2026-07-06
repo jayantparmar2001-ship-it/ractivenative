@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import * as ImagePicker from 'expo-image-picker';
 
 function Avatar({ name, color, size = 72, url }) {
   const initials = name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?';
@@ -46,7 +47,7 @@ export default function ProfileScreen({ navigation }) {
     setLogoutVisible(true);
   };
 
-  const handlePickPic = (source) => {
+  const handlePickPic = async (source) => {
     setPicModalVisible(false);
     if (Platform.OS === 'web') {
       const input = document.createElement('input');
@@ -66,7 +67,56 @@ export default function ProfileScreen({ navigation }) {
       };
       input.click();
     } else {
-      Alert.alert('Warning', 'Image picking is supported on Web.');
+      try {
+        let result;
+        if (source === 'camera') {
+          const { status } = await ImagePicker.requestCameraPermissionsAsync();
+          if (status !== 'granted') {
+            Alert.alert('Permission Denied', 'Camera access is required to take photos.');
+            return;
+          }
+          result = await ImagePicker.launchCameraAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          });
+        } else {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== 'granted') {
+            Alert.alert('Permission Denied', 'Gallery access is required to select photos.');
+            return;
+          }
+          result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          });
+        }
+
+        if (!result.canceled && result.assets && result.assets.length > 0) {
+          const localUri = result.assets[0].uri;
+          const filename = localUri.split('/').pop() || 'profile.jpg';
+          const match = /\.(\w+)$/.exec(filename);
+          const type = match ? `image/${match[1]}` : `image/jpeg`;
+
+          // Prepare the file object for updateProfilePic
+          const fileToUpload = {
+            uri: localUri,
+            name: filename,
+            type,
+          };
+
+          const res = await updateProfilePic(fileToUpload);
+          if (!res.success) {
+            Alert.alert("Error", res.error || "Failed to upload image");
+          }
+        }
+      } catch (error) {
+        console.error("Image picker error:", error);
+        Alert.alert("Error", "An error occurred while picking image.");
+      }
     }
   };
 

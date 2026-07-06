@@ -6,10 +6,7 @@ import {
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
-
-const API_BASE_URL = (typeof window !== 'undefined' && window.location.hostname) 
-  ? `http://${window.location.hostname}:8083/api` 
-  : 'http://localhost:8083/api';
+import { API_BASE_URL } from '../../config/env';
 
 export default function CreateServiceScreen({ navigation }) {
   const { categories, fetchCategories } = useApp();
