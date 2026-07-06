@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
   TouchableOpacity, Alert, Image, Platform, Modal
@@ -6,11 +6,35 @@ import {
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 
-export default function AdminDashboardScreen({ navigation }) {
+export default function AdminDashboardScreen({ route, navigation }) {
   const { categories, deleteCategory, deleteService } = useApp();
 
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  React.useEffect(() => {
+    if (route.params?.toastMessage) {
+      setToast(route.params.toastMessage);
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+        toastTimerRef.current = null;
+      }, 1000);
+      navigation.setParams({ toastMessage: undefined });
+    }
+  }, [route.params?.toastMessage]);
+
+  React.useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const confirmDeleteCategory = (cat) => {
     setDeleteTarget({ type: 'category', data: cat });
@@ -152,6 +176,12 @@ export default function AdminDashboardScreen({ navigation }) {
         </View>
       </Modal>
 
+      {toast && (
+        <View style={styles.toastContainer}>
+          <Text style={styles.toastText}>✅ {toast}</Text>
+        </View>
+      )}
+
     </SafeAreaView>
   );
 }
@@ -216,4 +246,12 @@ const styles = StyleSheet.create({
   confirmBtnDelete: { backgroundColor: '#fa5252' },
   confirmBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700', fontSize: 14 },
   confirmBtnTextDelete: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  toastContainer: {
+    position: 'absolute', bottom: 40, alignSelf: 'center',
+    backgroundColor: '#ebfbee', paddingVertical: 10, paddingHorizontal: 20,
+    borderRadius: RADIUS.full, borderWidth: 1, borderColor: '#d3f9d8',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05, shadowRadius: 8, elevation: 3, zIndex: 100,
+  },
+  toastText: { color: '#2b8a3e', fontSize: 13, fontWeight: '700' },
 });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, TextInput, Alert, Switch, ActivityIndicator
+  TouchableOpacity, TextInput, Alert, Switch, ActivityIndicator,
+  Image, Platform
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
@@ -13,6 +14,29 @@ const API_BASE_URL = (typeof window !== 'undefined' && window.location.hostname)
 export default function CreateCategoryScreen({ navigation }) {
   const { fetchCategories } = useApp();
   const [loading, setLoading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
+
+  const pickImage = () => {
+    if (Platform.OS === 'web') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          setSelectedImage(file);
+        }
+      };
+      input.click();
+    } else {
+      Alert.alert('Warning', 'Image upload is only supported on Web version.');
+    }
+  };
+
+  const getPreviewUrl = (file) => {
+    if (!file) return null;
+    return URL.createObjectURL(file);
+  };
 
   const [formData, setFormData] = useState({
     name: '',
@@ -30,31 +54,51 @@ export default function CreateCategoryScreen({ navigation }) {
 
   const updateForm = (key, value) => setFormData(prev => ({ ...prev, [key]: value }));
 
+  const showMsg = (title, message) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}: ${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!formData.name || !formData.slug) {
-      Alert.alert('Error', 'Name and Slug are required');
+      showMsg('Error', 'Name and Slug are required');
       return;
     }
 
     setLoading(true);
     try {
+      const data = new FormData();
+      data.append('name', formData.name);
+      data.append('slug', formData.slug);
+      data.append('icon', formData.icon);
+      data.append('color', formData.color);
+      data.append('colorLight', formData.colorLight);
+      data.append('description', formData.description);
+      data.append('pricingType', formData.pricingType);
+      data.append('basePrice', String(parseInt(formData.basePrice) || 0));
+      data.append('unit', formData.unit);
+      data.append('popular', String(formData.popular));
+      data.append('eta', formData.eta);
+
+      if (selectedImage) {
+        data.append('image', selectedImage);
+      }
+
       const response = await fetch(`${API_BASE_URL}/categories`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...formData,
-          basePrice: parseInt(formData.basePrice) || 0
-        })
+        body: data
       });
 
       if (!response.ok) throw new Error('Failed to create category');
       
       await fetchCategories(); // Refresh global state
-      Alert.alert('Success', 'Category created successfully!');
-      navigation.goBack();
+      navigation.navigate('AdminDashboard', { toastMessage: 'Category created successfully!' });
     } catch (error) {
       console.error(error);
-      Alert.alert('Error', 'Could not create category');
+      showMsg('Error', 'Could not create category');
     } finally {
       setLoading(false);
     }
@@ -105,6 +149,20 @@ export default function CreateCategoryScreen({ navigation }) {
         </View>
 
         <View style={styles.formGroup}>
+          <Text style={styles.label}>Category Cover Image</Text>
+          {selectedImage && (
+            <View style={{ marginBottom: 10, width: 120, height: 120, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border }}>
+              <Image source={{ uri: getPreviewUrl(selectedImage) }} style={{ width: '100%', height: '100%' }} />
+            </View>
+          )}
+          <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
+            <Text style={styles.uploadBtnText}>
+              {selectedImage ? 'Change Image' : 'Select Image File'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.formGroup}>
           <Text style={styles.label}>Description</Text>
           <TextInput style={styles.input} value={formData.description} onChangeText={t => updateForm('description', t)} placeholder="Short description" />
         </View>
@@ -152,4 +210,9 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.xl, paddingVertical: SPACING.sm },
   submitBtn: { backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center' },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  uploadBtn: {
+    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: RADIUS.md, padding: SPACING.md, alignItems: 'center', justifyContent: 'center',
+  },
+  uploadBtnText: { color: COLORS.textPrimary, fontWeight: '700', fontSize: 14 },
 });
