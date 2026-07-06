@@ -1,7 +1,7 @@
 // src/config/env.js
 import { Platform } from 'react-native';
 
-export const APP_ENV = 'local'; // 'local' | 'production'
+export const APP_ENV = 'production'; // 'local' | 'production'
 
 const isProduction = APP_ENV === 'production' || (
   typeof window !== 'undefined' && (
