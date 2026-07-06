@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert
+  TouchableOpacity, Alert, Image
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
@@ -83,8 +83,12 @@ export default function AdminDashboardScreen({ navigation }) {
         {categories.map((cat) => (
           <View key={cat.id} style={styles.categoryCard}>
             <View style={styles.catHeader}>
-              <View style={[styles.catIconBox, { backgroundColor: cat.colorLight }]}>
-                <Text style={styles.catEmoji}>{cat.icon}</Text>
+              <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
+                {cat.imageUrl ? (
+                  <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                ) : (
+                  <Text style={styles.catEmoji}>{cat.icon}</Text>
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.catName}>{cat.name}</Text>
@@ -106,6 +110,13 @@ export default function AdminDashboardScreen({ navigation }) {
                 <View key={srv.id} style={styles.serviceRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.serviceName}>• {srv.name}</Text>
+                    {srv.images && srv.images.length > 0 && (
+                      <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 8 }}>
+                        {srv.images.map((img, idx) => (
+                          <Image key={idx} source={{ uri: img }} style={{ width: 30, height: 30, borderRadius: 4 }} resizeMode="cover" />
+                        ))}
+                      </View>
+                    )}
                   </View>
                   <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
                   <TouchableOpacity onPress={() => confirmDeleteService(srv)} style={styles.deleteServiceBtn}>

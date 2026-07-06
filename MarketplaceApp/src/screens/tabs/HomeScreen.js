@@ -1,7 +1,7 @@
 import React, { useState, Component } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, ActivityIndicator,
+  TouchableOpacity, ActivityIndicator, Image,
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
@@ -126,8 +126,12 @@ function HomeScreenContent({ navigation }) {
                     style={styles.tile}
                     onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.dbId })}
                   >
-                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight }]}>
-                      <Text style={styles.tileEmoji}>{category.icon}</Text>
+                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
+                      {category.imageUrl ? (
+                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                      ) : (
+                        <Text style={styles.tileEmoji}>{category.icon}</Text>
+                      )}
                     </View>
                     <Text style={styles.tileName}>{category.name}</Text>
                   </TouchableOpacity>
@@ -146,8 +150,12 @@ function HomeScreenContent({ navigation }) {
                     style={styles.tile}
                     onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.dbId })}
                   >
-                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight }]}>
-                      <Text style={styles.tileEmoji}>{category.icon}</Text>
+                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
+                      {category.imageUrl ? (
+                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                      ) : (
+                        <Text style={styles.tileEmoji}>{category.icon}</Text>
+                      )}
                     </View>
                     <Text style={styles.tileName}>{category.name}</Text>
                   </TouchableOpacity>

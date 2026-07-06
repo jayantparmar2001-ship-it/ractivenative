@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity,
+  TouchableOpacity, Image, Modal,
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
@@ -20,6 +20,16 @@ export default function ServiceOptionsScreen({ route, navigation }) {
   
   const [loading, setLoading] = useState(!category);
   const [selectedService, setSelectedService] = useState(null);
+  
+  const [galleryVisible, setGalleryVisible] = useState(false);
+  const [galleryImages, setGalleryImages] = useState([]);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  const openGallery = (images, index) => {
+    setGalleryImages(images);
+    setActiveImageIndex(index);
+    setGalleryVisible(true);
+  };
 
   React.useEffect(() => {
     const fetchDetailedCategory = async () => {
@@ -56,8 +66,12 @@ export default function ServiceOptionsScreen({ route, navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-        <View style={[styles.headerIcon, { backgroundColor: category.colorLight }]}>
-          <Text style={{ fontSize: 24 }}>{category.icon}</Text>
+        <View style={[styles.headerIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
+          {category.imageUrl ? (
+            <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          ) : (
+            <Text style={{ fontSize: 24 }}>{category.icon}</Text>
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>{category.name}</Text>
@@ -92,6 +106,35 @@ export default function ServiceOptionsScreen({ route, navigation }) {
                   ))}
                 </View>
               )}
+              {service.images && service.images.length > 0 && (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  {service.images.slice(0, 3).map((img, idx) => {
+                    const isLast = idx === 2 && service.images.length > 3;
+                    return (
+                      <TouchableOpacity
+                        key={idx}
+                        activeOpacity={0.8}
+                        onPress={() => openGallery(service.images, idx)}
+                        style={{ width: 60, height: 60, borderRadius: 8, overflow: 'hidden', position: 'relative' }}
+                      >
+                        <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                        {isLast && (
+                          <View style={{
+                            ...StyleSheet.absoluteFillObject,
+                            backgroundColor: 'rgba(0,0,0,0.55)',
+                            justifyContent: 'center',
+                            alignItems: 'center'
+                          }}>
+                            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>
+                              +{service.images.length - 2}
+                            </Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
             <View style={styles.serviceRight}>
               <Text style={styles.servicePrice}>₹{service.price}</Text>
@@ -121,6 +164,81 @@ export default function ServiceOptionsScreen({ route, navigation }) {
 
         <View style={{ height: SPACING.xl }} />
       </ScrollView>
+
+      <Modal
+        visible={galleryVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setGalleryVisible(false)}
+      >
+        <View style={styles.modalContainer}>
+          {/* Close button */}
+          <TouchableOpacity style={styles.closeBtn} onPress={() => setGalleryVisible(false)}>
+            <Text style={styles.closeText}>✕</Text>
+          </TouchableOpacity>
+
+          {/* Main active image */}
+          {galleryImages.length > 0 && (
+            <View style={styles.activeImageWrapper}>
+              <Image
+                source={{ uri: galleryImages[activeImageIndex] }}
+                style={styles.fullImage}
+                resizeMode="contain"
+              />
+
+              {/* Prev / Next controls */}
+              {galleryImages.length > 1 && (
+                <>
+                  <TouchableOpacity
+                    style={[styles.navBtn, styles.prevBtn]}
+                    onPress={() => setActiveImageIndex(prev => (prev - 1 + galleryImages.length) % galleryImages.length)}
+                  >
+                    <Text style={styles.navText}>‹</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.navBtn, styles.nextBtn]}
+                    onPress={() => setActiveImageIndex(prev => (prev + 1) % galleryImages.length)}
+                  >
+                    <Text style={styles.navText}>›</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
+          )}
+
+          {/* Pagination Counter */}
+          {galleryImages.length > 0 && (
+            <Text style={styles.counterText}>
+              {activeImageIndex + 1} of {galleryImages.length}
+            </Text>
+          )}
+
+          {/* Thumbnails row inside modal */}
+          {galleryImages.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.modalThumbScroll}
+              contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+            >
+              {galleryImages.map((img, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => setActiveImageIndex(idx)}
+                  style={[
+                    styles.modalThumb,
+                    activeImageIndex === idx && styles.modalThumbActive
+                  ]}
+                >
+                  <Image source={{ uri: img }} style={{ width: '100%', height: '100%', borderRadius: 6 }} resizeMode="cover" />
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -171,4 +289,36 @@ const styles = StyleSheet.create({
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   trustIcon: { fontSize: 16 },
   trustText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '500' },
+  modalContainer: {
+    flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  closeBtn: {
+    position: 'absolute', top: 40, right: 20, zIndex: 10,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  closeText: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  activeImageWrapper: {
+    width: '100%', height: '65%',
+    justifyContent: 'center', alignItems: 'center',
+    position: 'relative',
+  },
+  fullImage: { width: '90%', height: '100%' },
+  navBtn: {
+    position: 'absolute', top: '45%', width: 50, height: 50,
+    borderRadius: 25, backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center', alignItems: 'center', zIndex: 5,
+  },
+  prevBtn: { left: 16 },
+  nextBtn: { right: 16 },
+  navText: { color: '#fff', fontSize: 32, fontWeight: '300' },
+  counterText: { color: '#fff', fontSize: 14, fontWeight: '600', marginVertical: 16 },
+  modalThumbScroll: { maxHeight: 80, marginTop: 10, width: '100%' },
+  modalThumb: {
+    width: 60, height: 60, borderRadius: 8, borderWidth: 2, borderColor: 'transparent',
+    overflow: 'hidden', opacity: 0.6,
+  },
+  modalThumbActive: { borderColor: COLORS.primary, opacity: 1 },
 });
