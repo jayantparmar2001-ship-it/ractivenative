@@ -4,14 +4,7 @@ import {
   TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
-
-const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
-
-const API_BASE_URL = isSecure 
-  ? 'https://golive-uplo.onrender.com/api'
-  : (typeof window !== 'undefined' && window.location.hostname) 
-    ? `http://${window.location.hostname}:8083/api` 
-    : 'http://localhost:8083/api';
+import { API_BASE_URL } from '../../config/env';
 
 export default function ChatScreen({ navigation }) {
   const [messages, setMessages] = useState([
