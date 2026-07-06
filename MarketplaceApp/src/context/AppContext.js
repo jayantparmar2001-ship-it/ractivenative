@@ -11,6 +11,102 @@ export function AppProvider({ children }) {
   const [categories, setCategories] = useState([]);
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [addresses, setAddresses] = useState([]);
+
+  useEffect(() => {
+    if (currentUser) {
+      loadAddresses(currentUser.id);
+    } else {
+      setAddresses([]);
+    }
+  }, [currentUser]);
+
+  const loadAddresses = async (userId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/addresses/user/${userId}`);
+      if (!response.ok) throw new Error('Failed to load addresses from backend');
+      const data = await response.json();
+      
+      if (data && data.length > 0) {
+        setAddresses(data);
+      } else {
+        const rawPhone = currentUser?.phone || '9876543210';
+        const cleanPhone = rawPhone.replace(/^\+91\s*/, '').trim();
+        const isValidPhone = cleanPhone.length === 10 && !isNaN(cleanPhone);
+        const seedPhone = isValidPhone ? `+91 ${cleanPhone}` : '+91 9876543210';
+
+        const defaultAddr = {
+          houseNo: 'Flat 401, 4th Floor',
+          building: 'GharSeva Residency, Block A',
+          landmark: 'Near Central Park',
+          label: 'home',
+          receiverName: currentUser?.name || 'User',
+          receiverPhone: seedPhone,
+        };
+        const seedResponse = await fetch(`${API_BASE_URL}/addresses/user/${userId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(defaultAddr)
+        });
+        if (seedResponse.ok) {
+          const seeded = await seedResponse.json();
+          setAddresses([seeded]);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load addresses from backend:", e);
+    }
+  };
+
+  const addOrUpdateAddress = async (address) => {
+    if (!currentUser) return { success: false, error: 'Not authenticated' };
+    try {
+      const payload = {
+        ...address,
+        id: (address.id && typeof address.id === 'number') ? address.id : null
+      };
+
+      const response = await fetch(`${API_BASE_URL}/addresses/user/${currentUser.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(errText || 'Failed to save address to database');
+      }
+
+      await loadAddresses(currentUser.id);
+      return { success: true };
+    } catch (e) {
+      console.error("Failed to save address to DB:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const deleteAddress = async (addressId) => {
+    if (!currentUser) return { success: false, error: 'Not authenticated' };
+    try {
+      if (typeof addressId === 'string' && addressId.startsWith('addr_')) {
+        const newList = addresses.filter(a => a.id !== addressId);
+        setAddresses(newList);
+        return { success: true };
+      }
+
+      const response = await fetch(`${API_BASE_URL}/addresses/${addressId}`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) throw new Error('Failed to delete address from database');
+
+      await loadAddresses(currentUser.id);
+      return { success: true };
+    } catch (e) {
+      console.error("Failed to delete address from DB:", e);
+      return { success: false, error: e.message };
+    }
+  };
 
   useEffect(() => {
     fetchCategories();
@@ -374,6 +470,32 @@ export function AppProvider({ children }) {
     }
   };
 
+  const updateProfilePic = async (file) => {
+    if (!currentUser) return { success: false, error: 'Not authenticated' };
+    try {
+      const data = new FormData();
+      data.append('image', file);
+
+      const response = await fetch(`${API_BASE_URL}/auth/user/${currentUser.id}/profile-pic`, {
+        method: 'POST',
+        body: data
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(errText || 'Failed to upload profile picture');
+      }
+
+      const updatedUser = await response.json();
+      setCurrentUser(updatedUser);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(updatedUser));
+      return { success: true, user: updatedUser };
+    } catch (e) {
+      console.error("Failed to upload profile picture:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
   const verifyBookingOTP = async (email, otp, latitude = null, longitude = null, name = null) => {
     try {
       const payload = { email, otp };
@@ -416,7 +538,9 @@ export function AppProvider({ children }) {
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
       getUpcomingBookings, getPastBookings,
       categories, isCategoriesLoading, fetchCategories,
-      deleteCategory, deleteService
+      deleteCategory, deleteService,
+      addresses, addOrUpdateAddress, deleteAddress,
+      updateProfilePic
     }}>
       {children}
     </AppContext.Provider>

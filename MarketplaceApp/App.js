@@ -40,6 +40,7 @@ import LoginScreen from './src/screens/onboarding/LoginScreen';
 import HomeScreen from './src/screens/tabs/HomeScreen';
 import BookingsScreen from './src/screens/tabs/BookingsScreen';
 import ProfileScreen from './src/screens/tabs/ProfileScreen';
+import SavedAddressesScreen from './src/screens/tabs/SavedAddressesScreen';
 
 // Booking Flow
 import ServiceOptionsScreen from './src/screens/booking/ServiceOptionsScreen';
@@ -143,6 +144,7 @@ const linking = {
       BookingConfirmed: 'booking-confirmed',
       ActiveBooking: 'active-booking',
       Chat: 'chat',
+      SavedAddresses: 'profile/addresses',
       AdminDashboard: 'admin',
       CreateCategory: 'admin/category/new',
       CreateService: 'admin/service/new',
@@ -191,6 +193,7 @@ function AppNavigator() {
             <Stack.Screen name="BookingConfirmed" component={BookingConfirmedScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
             
             {/* Admin Screens */}
             <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />

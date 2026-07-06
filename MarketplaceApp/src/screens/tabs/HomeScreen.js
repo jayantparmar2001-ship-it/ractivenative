@@ -28,8 +28,16 @@ class ErrorBoundary extends Component {
   }
 }
 
-function InitialsAvatar({ name, color, size = 32 }) {
+function InitialsAvatar({ name, color, size = 32, url }) {
   const initials = name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?';
+  if (url) {
+    return (
+      <Image
+        source={{ uri: url }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: COLORS.bgSoft }}
+      />
+    );
+  }
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || COLORS.primary, justifyContent: 'center', alignItems: 'center' }}>
       <Text style={{ color: '#fff', fontSize: size * 0.38, fontWeight: '800' }}>{initials}</Text>
@@ -55,7 +63,9 @@ function HomeScreenContent({ navigation }) {
               <Text style={styles.locationLabel}>Deliver to</Text>
               <Text style={styles.locationAddr} numberOfLines={1}>{currentUser?.address || 'Set your address'}</Text>
             </View>
-            <InitialsAvatar name={currentUser?.name} color={currentUser?.avatarColor} size={36} />
+            <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+              <InitialsAvatar name={currentUser?.name} color={currentUser?.avatarColor} size={36} url={currentUser?.profilePicUrl} />
+            </TouchableOpacity>
           </View>
         </View>
 
