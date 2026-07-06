@@ -122,9 +122,9 @@ function HomeScreenContent({ navigation }) {
               <View style={styles.tileGrid}>
                 {popularServices.map(category => (
                   <TouchableOpacity
-                    key={category.id || category.dbId}
+                    key={category.id}
                     style={styles.tile}
-                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.dbId })}
+                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
                   >
                     <View style={[styles.tileIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
                       {category.imageUrl ? (
@@ -146,9 +146,9 @@ function HomeScreenContent({ navigation }) {
               <View style={styles.tileGrid}>
                 {otherServices.map(category => (
                   <TouchableOpacity
-                    key={category.id || category.dbId}
+                    key={category.id}
                     style={styles.tile}
-                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.dbId })}
+                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
                   >
                     <View style={[styles.tileIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
                       {category.imageUrl ? (

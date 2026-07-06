@@ -15,7 +15,7 @@ export default function CreateServiceScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   
   // Pick the first category by default if available
-  const [selectedCatId, setSelectedCatId] = useState(categories[0]?.dbId || null);
+  const [selectedCatId, setSelectedCatId] = useState(categories[0]?.id || null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -82,8 +82,8 @@ export default function CreateServiceScreen({ navigation }) {
             {categories.map(cat => (
               <TouchableOpacity 
                 key={cat.id} 
-                style={[styles.catPill, selectedCatId === cat.dbId && styles.catPillSelected]}
-                onPress={() => setSelectedCatId(cat.dbId)}
+                style={[styles.catPill, selectedCatId === cat.id && styles.catPillSelected]}
+                onPress={() => setSelectedCatId(cat.id)}
               >
                 <Text style={styles.catPillText}>{cat.icon} {cat.name}</Text>
               </TouchableOpacity>

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert, Image
+  TouchableOpacity, Alert, Image, Platform, Modal
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
@@ -9,44 +9,17 @@ import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 export default function AdminDashboardScreen({ navigation }) {
   const { categories, deleteCategory, deleteService } = useApp();
 
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
   const confirmDeleteCategory = (cat) => {
-    Alert.alert(
-      "Delete Category",
-      `Are you sure you want to delete ${cat.name}? This will also delete all its services.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
-          style: "destructive", 
-          onPress: async () => {
-            const res = await deleteCategory(cat.dbId);
-            if (!res.success) {
-              Alert.alert("Error", "Could not delete category");
-            }
-          }
-        }
-      ]
-    );
+    setDeleteTarget({ type: 'category', data: cat });
+    setDeleteConfirmVisible(true);
   };
 
   const confirmDeleteService = (srv) => {
-    Alert.alert(
-      "Delete Service",
-      `Are you sure you want to delete ${srv.name}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
-          style: "destructive", 
-          onPress: async () => {
-            const res = await deleteService(srv.id);
-            if (!res.success) {
-              Alert.alert("Error", "Could not delete service");
-            }
-          }
-        }
-      ]
-    );
+    setDeleteTarget({ type: 'service', data: srv });
+    setDeleteConfirmVisible(true);
   };
 
   return (
@@ -92,7 +65,7 @@ export default function AdminDashboardScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.catName}>{cat.name}</Text>
-                <Text style={styles.catSlug}>slug: {cat.id} | dbId: {cat.dbId}</Text>
+                <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
               </View>
               <View style={[styles.badge, cat.popular && styles.badgePopular]}>
                 <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
@@ -129,6 +102,56 @@ export default function AdminDashboardScreen({ navigation }) {
         ))}
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <Modal
+        visible={deleteConfirmVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setDeleteConfirmVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmEmoji}>⚠️</Text>
+            <Text style={styles.confirmTitle}>Confirm Delete</Text>
+            <Text style={styles.confirmMsg}>
+              {deleteTarget?.type === 'category'
+                ? `Are you sure you want to delete category "${deleteTarget?.data?.name}"? This will also delete all its service items.`
+                : `Are you sure you want to delete service "${deleteTarget?.data?.name}"?`}
+            </Text>
+            
+            <View style={styles.confirmActions}>
+              <TouchableOpacity
+                style={[styles.confirmBtn, styles.confirmBtnCancel]}
+                onPress={() => setDeleteConfirmVisible(false)}
+              >
+                <Text style={styles.confirmBtnTextCancel}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.confirmBtn, styles.confirmBtnDelete]}
+                onPress={async () => {
+                  const target = deleteTarget;
+                  setDeleteConfirmVisible(false);
+                  if (target.type === 'category') {
+                    const res = await deleteCategory(target.data.id);
+                    if (!res.success) {
+                      Alert.alert("Error", "Could not delete category");
+                    }
+                  } else {
+                    const res = await deleteService(target.data.id);
+                    if (!res.success) {
+                      Alert.alert("Error", "Could not delete service");
+                    }
+                  }
+                }}
+              >
+                <Text style={styles.confirmBtnTextDelete}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -173,4 +196,24 @@ const styles = StyleSheet.create({
   deleteIcon: { fontSize: 18 },
   deleteServiceBtn: { padding: 4 },
   deleteIconSmall: { fontSize: 14 },
+  confirmOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  confirmBox: {
+    width: '90%', maxWidth: 340,
+    backgroundColor: '#fff', borderRadius: RADIUS.lg,
+    padding: SPACING.lg, alignItems: 'center',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15, shadowRadius: 15, elevation: 10,
+  },
+  confirmEmoji: { fontSize: 32, marginBottom: SPACING.sm },
+  confirmTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 8 },
+  confirmMsg: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
+  confirmActions: { flexDirection: 'row', gap: 12, width: '100%' },
+  confirmBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  confirmBtnCancel: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border },
+  confirmBtnDelete: { backgroundColor: '#fa5252' },
+  confirmBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700', fontSize: 14 },
+  confirmBtnTextDelete: { color: '#fff', fontWeight: '700', fontSize: 14 },
 });
