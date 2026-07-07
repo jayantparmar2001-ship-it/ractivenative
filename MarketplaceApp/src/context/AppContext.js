@@ -429,20 +429,27 @@ export function AppProvider({ children }) {
       if (response.ok) {
         const data = await response.json();
         // refresh bookings
-        if (currentUser?.isAvailable !== undefined) {
+        if (proId) {
+          fetchProviderBookings(proId, categories);
+        } else if (currentUser?.isAvailable !== undefined) {
           fetchProviderBookings(currentUser.id, categories);
         }
         return { success: true, booking: data };
       } else {
-        const errorData = await response.json();
-        return { success: false, error: errorData.message || 'Invalid OTP' };
+        try {
+          const errorData = await response.json();
+          return { success: false, error: errorData.message || 'Invalid OTP' };
+        } catch (e) {
+          const errText = await response.text();
+          return { success: false, error: errText || 'Invalid OTP' };
+        }
       }
     } catch (error) {
       return { success: false, error: error.message };
     }
   };
 
-  const completeBooking = async (bookingId) => {
+  const completeBooking = async (bookingId, proId) => {
     try {
       const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/complete`, {
         method: 'POST'
@@ -450,13 +457,20 @@ export function AppProvider({ children }) {
       if (response.ok) {
         const data = await response.json();
         // refresh bookings
-        if (currentUser) {
+        if (proId) {
+          fetchProviderBookings(proId, categories);
+        } else if (currentUser) {
           fetchUserBookings(currentUser.id, categories);
         }
         return { success: true, booking: data };
       } else {
-        const errorData = await response.json();
-        return { success: false, error: errorData.message || 'Failed to complete job' };
+        try {
+          const errorData = await response.json();
+          return { success: false, error: errorData.message || 'Failed to complete job' };
+        } catch (e) {
+          const errText = await response.text();
+          return { success: false, error: errText || 'Failed to complete job' };
+        }
       }
     } catch (error) {
       return { success: false, error: error.message };
@@ -584,39 +598,7 @@ export function AppProvider({ children }) {
     }
   };
 
-  const startBooking = async (bookingId, proId, otp) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/start?proId=${proId}&otp=${otp}`, {
-        method: 'POST'
-      });
-      if (response.ok) {
-        fetchProviderBookings(proId);
-        return { success: true };
-      }
-      const errText = await response.text();
-      return { success: false, error: errText || "Failed to start job. Please verify the OTP code." };
-    } catch (error) {
-      console.error("Failed to start booking:", error);
-      return { success: false, error: "Network Error" };
-    }
-  };
 
-  const completeBooking = async (bookingId, proId) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/complete`, {
-        method: 'POST'
-      });
-      if (response.ok) {
-        fetchProviderBookings(proId);
-        return { success: true };
-      }
-      const errText = await response.text();
-      return { success: false, error: errText || "Failed to complete job." };
-    } catch (error) {
-      console.error("Failed to complete booking:", error);
-      return { success: false, error: "Network Error" };
-    }
-  };
 
   const updateProviderProfile = async (proId, profileData) => {
     try {
