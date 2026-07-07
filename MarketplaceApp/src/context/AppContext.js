@@ -238,6 +238,95 @@ export function AppProvider({ children }) {
     }
   };
 
+  const registerPendingProvider = async (name, email) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/pro/register-pending`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email }),
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const errorMsg = await response.text();
+      try {
+        const errorJson = JSON.parse(errorMsg);
+        return { success: false, error: errorJson.message || errorJson.error || "Failed to register" };
+      } catch (e) {
+        return { success: false, error: errorMsg || "Failed to register" };
+      }
+    } catch (error) {
+      console.error("registerPendingProvider failed:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const registerCustomer = async (name, email, phone) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone }),
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const errorMsg = await response.text();
+      try {
+        const errorJson = JSON.parse(errorMsg);
+        return { success: false, error: errorJson.message || errorJson.error || "Failed to register" };
+      } catch (e) {
+        return { success: false, error: errorMsg || "Failed to register" };
+      }
+    } catch (error) {
+      console.error("registerCustomer failed:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const fetchPendingProviders = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/pending`);
+      if (response.ok) {
+        return await response.json();
+      }
+      return [];
+    } catch (error) {
+      console.error("fetchPendingProviders failed:", error);
+      return [];
+    }
+  };
+
+  const approveProvider = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/approve`, {
+        method: 'PUT',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      return { success: false, error: "Failed to approve provider" };
+    } catch (error) {
+      console.error("approveProvider failed:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const rejectProvider = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/reject`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      return { success: false, error: "Failed to reject provider" };
+    } catch (error) {
+      console.error("rejectProvider failed:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
   const demoLogin = () => {
     const demoUser = {
       id: 9999,
@@ -453,6 +542,61 @@ export function AppProvider({ children }) {
     }
   };
 
+  const startBooking = async (bookingId, proId, otp) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/start?proId=${proId}&otp=${otp}`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        fetchProviderBookings(proId);
+        return { success: true };
+      }
+      const errText = await response.text();
+      return { success: false, error: errText || "Failed to start job. Please verify the OTP code." };
+    } catch (error) {
+      console.error("Failed to start booking:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const completeBooking = async (bookingId, proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/complete`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        fetchProviderBookings(proId);
+        return { success: true };
+      }
+      const errText = await response.text();
+      return { success: false, error: errText || "Failed to complete job." };
+    } catch (error) {
+      console.error("Failed to complete booking:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
+  const updateProviderProfile = async (proId, profileData) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+      if (response.ok) {
+        const updatedPro = await response.json();
+        setCurrentUser(prev => ({ ...prev, ...updatedPro }));
+        await AsyncStorage.setItem('@currentUser', JSON.stringify({ ...currentUser, ...updatedPro }));
+        return { success: true, user: updatedPro };
+      }
+      const errText = await response.text();
+      return { success: false, error: errText || "Failed to update profile." };
+    } catch (error) {
+      console.error("Failed to update provider profile:", error);
+      return { success: false, error: "Network Error" };
+    }
+  };
+
   const requestBookingOTP = async (email) => {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/request-otp`, {
@@ -533,9 +677,12 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       currentUser, isAuthLoading, login, register, logout, demoLogin,
       providerLogin, updateProviderStatus, fetchProviderBookings,
+      registerPendingProvider, fetchPendingProviders, approveProvider, rejectProvider,
+      registerCustomer,
       fetchAvailableBookings, acceptBooking, fetchBookingById,
       bookings, activeBooking,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
+      startBooking, completeBooking, updateProviderProfile,
       getUpcomingBookings, getPastBookings,
       categories, isCategoriesLoading, fetchCategories,
       deleteCategory, deleteService,
