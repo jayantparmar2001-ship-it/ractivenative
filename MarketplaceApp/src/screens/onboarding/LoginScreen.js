@@ -1,20 +1,95 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, TouchableOpacity,
-  TextInput, KeyboardAvoidingView, Platform, ScrollView,
+  TextInput, KeyboardAvoidingView, Platform, ScrollView, Modal
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../config/env';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 
 export default function LoginScreen({ navigation }) {
-  const { requestBookingOTP, demoLogin, providerLogin } = useApp();
+  const { requestBookingOTP, demoLogin, providerLogin, registerPendingProvider, registerCustomer } = useApp();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isProvider, setIsProvider] = useState(false);
+  const [isRegisteringProvider, setIsRegisteringProvider] = useState(false);
+  const [isRegisteringCustomer, setIsRegisteringCustomer] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Custom alert modal states
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [successModalMsg, setSuccessModalMsg] = useState('');
+  const [successModalTitle, setSuccessModalTitle] = useState('');
+  const [successModalEmoji, setSuccessModalEmoji] = useState('🎉');
+
+  const showCustomAlert = (title, message, emoji = '🎉') => {
+    setSuccessModalTitle(title);
+    setSuccessModalMsg(message);
+    setSuccessModalEmoji(emoji);
+    setSuccessModalVisible(true);
+  };
+
+  const toggleProviderMode = () => {
+    setIsProvider(!isProvider);
+    setIsRegisteringProvider(false);
+    setIsRegisteringCustomer(false);
+    setEmail('');
+    setName('');
+    setPhone('');
+    setPassword('');
+  };
+
+  const handleCustomerRegister = async () => {
+    if (!name.trim() || !email.trim() || !phone.trim()) {
+      showCustomAlert("Invalid Inputs", "Name, email, and phone number are required", "⚠️");
+      return;
+    }
+    if (!email.includes('@')) {
+      showCustomAlert("Invalid Inputs", "Please enter a valid email address", "⚠️");
+      return;
+    }
+    setLoading(true);
+    const result = await registerCustomer(name.trim(), email.trim(), phone.trim());
+    setLoading(false);
+    if (result.success) {
+      showCustomAlert(
+        "Registration Successful",
+        "Account created successfully! You can now log in using your email or phone number.",
+        "🎉"
+      );
+      setIsRegisteringCustomer(false);
+      setEmail(email.trim());
+      setName('');
+      setPhone('');
+    } else {
+      showCustomAlert("Registration Failed", result.error || "Could not complete signup.", "❌");
+    }
+  };
+
+  const handleProviderRegister = async () => {
+    if (!email || !email.includes('@') || !name.trim()) {
+      showCustomAlert("Invalid Inputs", "Please enter a valid name and email address", "⚠️");
+      return;
+    }
+    setLoading(true);
+    const result = await registerPendingProvider(name.trim(), email.trim());
+    setLoading(false);
+    if (result.success) {
+      showCustomAlert(
+        "Request Submitted",
+        "Registration request submitted! Once approved by admin, you will receive an email with your temporary password and login details.",
+        "✉️"
+      );
+      setIsRegisteringProvider(false);
+      setEmail('');
+      setName('');
+    } else {
+      showCustomAlert("Error", result.error || "Failed to submit registration request.", "❌");
+    }
+  };
 
   const handleLogin = async () => {
     if (isProvider) {
@@ -23,22 +98,22 @@ export default function LoginScreen({ navigation }) {
       const result = await providerLogin(email, password);
       setLoading(false);
       if (!result.success) {
-        alert(result.error || "Failed to log in as provider");
+        showCustomAlert("Login Failed", result.error || "Failed to log in as provider", "❌");
       }
       return;
     }
 
-    if (!email || !email.includes('@') || !name.trim()) return;
+    if (!email || !email.trim()) return;
     setLoading(true);
 
     const proceedWithLogin = async (lat = null, lng = null) => {
-      const result = await requestBookingOTP(email);
+      const result = await requestBookingOTP(email.trim());
       setLoading(false);
       
       if (result.success) {
-        navigation.navigate('OTPVerification', { email, lat, lng, name: name.trim() });
+        navigation.navigate('OTPVerification', { email: email.trim(), lat, lng, name: '' });
       } else {
-        alert("Failed to send OTP: " + (result.error || "Unknown error") + " | " + API_BASE_URL);
+        showCustomAlert("Failed to send OTP", "Failed to send OTP. Please check your network or try again.", "⚠️");
       }
     };
 
@@ -89,7 +164,7 @@ export default function LoginScreen({ navigation }) {
 
             <TouchableOpacity 
               style={{flexDirection: 'row', alignItems: 'center', marginBottom: SPACING.md}}
-              onPress={() => setIsProvider(!isProvider)}
+              onPress={toggleProviderMode}
             >
               <View style={{
                 width: 20, height: 20, borderRadius: 4, borderWidth: 1, borderColor: COLORS.primary,
@@ -100,59 +175,201 @@ export default function LoginScreen({ navigation }) {
               <Text style={{color: COLORS.textPrimary, fontSize: 14}}>Business</Text>
             </TouchableOpacity>
 
-            {!isProvider && (
-              <View style={styles.phoneRow}>
-                <TextInput
-                  style={styles.phoneInput}
-                  placeholder="Your Name"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={name}
-                  onChangeText={setName}
-                  autoCapitalize="words"
-                />
-              </View>
-            )}
+            {isProvider ? (
+              isRegisteringProvider ? (
+                // Provider registration
+                <>
+                  <View style={styles.phoneRow}>
+                    <TextInput
+                      style={styles.phoneInput}
+                      placeholder="Provider Name"
+                      placeholderTextColor={COLORS.textMuted}
+                      value={name}
+                      onChangeText={setName}
+                      autoCapitalize="words"
+                    />
+                  </View>
 
-            <View style={styles.phoneRow}>
-              <TextInput
-                style={styles.phoneInput}
-                placeholder="you@example.com"
-                placeholderTextColor={COLORS.textMuted}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
+                  <View style={styles.phoneRow}>
+                    <TextInput
+                      style={styles.phoneInput}
+                      placeholder="provider@example.com"
+                      placeholderTextColor={COLORS.textMuted}
+                      value={email}
+                      onChangeText={setEmail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  </View>
 
-            {isProvider && (
-              <View style={styles.passwordContainer}>
-                <TextInput
-                  style={styles.passwordInput}
-                  placeholder="Password"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                />
+                  <TouchableOpacity
+                    style={[styles.btn, (!email || !email.includes('@') || !name.trim()) && styles.btnDisabled]}
+                    onPress={handleProviderRegister}
+                    disabled={(!email || !email.includes('@') || !name.trim()) || loading}
+                  >
+                    <Text style={styles.btnText}>{loading ? 'Submitting…' : 'Register'}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={{ marginTop: 12, alignItems: 'center' }}
+                    onPress={() => {
+                      setIsRegisteringProvider(false);
+                      setEmail('');
+                      setName('');
+                    }}
+                  >
+                    <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 14 }}>Already registered? Log in</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                // Provider login
+                <>
+                  <View style={styles.phoneRow}>
+                    <TextInput
+                      style={styles.phoneInput}
+                      placeholder="provider@example.com"
+                      placeholderTextColor={COLORS.textMuted}
+                      value={email}
+                      onChangeText={setEmail}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                  </View>
+
+                  <View style={styles.passwordContainer}>
+                    <TextInput
+                      style={styles.passwordInput}
+                      placeholder="Password"
+                      placeholderTextColor={COLORS.textMuted}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeIconContainer}
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.btn, (!email || !password) && styles.btnDisabled]}
+                    onPress={handleLogin}
+                    disabled={(!email || !password) || loading}
+                  >
+                    <Text style={styles.btnText}>{loading ? 'Logging in…' : 'Continue →'}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={{ marginTop: 12, alignItems: 'center' }}
+                    onPress={() => {
+                      setIsRegisteringProvider(true);
+                      setEmail('');
+                      setName('');
+                    }}
+                  >
+                    <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 14 }}>Register as a Service Provider</Text>
+                  </TouchableOpacity>
+                </>
+              )
+            ) : isRegisteringCustomer ? (
+              // Customer Sign Up
+              <>
+                <View style={styles.phoneRow}>
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="Your Name"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={name}
+                    onChangeText={setName}
+                    autoCapitalize="words"
+                  />
+                </View>
+
+                <View style={styles.phoneRow}>
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="you@example.com"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                <View style={styles.phoneRow}>
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="Phone Number (e.g. 9876543210)"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={phone}
+                    onChangeText={setPhone}
+                    keyboardType="phone-pad"
+                    autoCapitalize="none"
+                  />
+                </View>
+
                 <TouchableOpacity
-                  style={styles.eyeIconContainer}
-                  onPress={() => setShowPassword(!showPassword)}
+                  style={[styles.btn, (!name || !email || !phone) && styles.btnDisabled]}
+                  onPress={handleCustomerRegister}
+                  disabled={(!name || !email || !phone) || loading}
                 >
-                  <Text style={styles.eyeIcon}>{showPassword ? '👁️' : '👁️‍🗨️'}</Text>
+                  <Text style={styles.btnText}>{loading ? 'Registering…' : 'Sign Up'}</Text>
                 </TouchableOpacity>
-              </View>
+
+                <TouchableOpacity
+                  style={{ marginTop: 12, alignItems: 'center' }}
+                  onPress={() => {
+                    setIsRegisteringCustomer(false);
+                    setEmail('');
+                    setName('');
+                    setPhone('');
+                  }}
+                >
+                  <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 14 }}>Already have an account? Log In</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              // Customer Login
+              <>
+                <View style={styles.phoneRow}>
+                  <TextInput
+                    style={styles.phoneInput}
+                    placeholder="Email or Phone Number"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="default"
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.btn, (!email || !email.trim()) && styles.btnDisabled]}
+                  onPress={handleLogin}
+                  disabled={(!email || !email.trim()) || loading}
+                >
+                  <Text style={styles.btnText}>{loading ? 'Verifying…' : 'Continue →'}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{ marginTop: 12, alignItems: 'center' }}
+                  onPress={() => {
+                    setIsRegisteringCustomer(true);
+                    setEmail('');
+                    setName('');
+                    setPhone('');
+                  }}
+                >
+                  <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 14 }}>New to GharSeva? Register</Text>
+                </TouchableOpacity>
+
+                <Text style={styles.otpNote}>We'll use this to send booking confirmations</Text>
+              </>
             )}
 
-            <TouchableOpacity
-              style={[styles.btn, (isProvider ? (!email || !password) : (!email || !email.includes('@') || !name.trim())) && styles.btnDisabled]}
-              onPress={handleLogin}
-              disabled={(isProvider ? (!email || !password) : (!email || !email.includes('@') || !name.trim())) || loading}
-            >
-              <Text style={styles.btnText}>{loading ? (isProvider ? 'Logging in…' : 'Verifying…') : 'Continue →'}</Text>
-            </TouchableOpacity>
-
-            {!isProvider && <Text style={styles.otpNote}>We'll use this to send booking confirmations</Text>}
           </View>
 
 
@@ -164,6 +381,27 @@ export default function LoginScreen({ navigation }) {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={successModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setSuccessModalVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmEmoji}>{successModalEmoji}</Text>
+            <Text style={styles.confirmTitle}>{successModalTitle}</Text>
+            <Text style={styles.confirmMsg}>{successModalMsg}</Text>
+            <TouchableOpacity
+              style={styles.confirmBtnClose}
+              onPress={() => setSuccessModalVisible(false)}
+            >
+              <Text style={styles.confirmBtnTextClose}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -232,4 +470,27 @@ const styles = StyleSheet.create({
 
   terms: { fontSize: 12, color: COLORS.textMuted, textAlign: 'center', lineHeight: 18 },
   termsLink: { color: COLORS.primary, fontWeight: '600' },
+  confirmOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  confirmBox: {
+    width: '90%', maxWidth: 340,
+    backgroundColor: '#fff', borderRadius: RADIUS.lg,
+    padding: SPACING.lg, alignItems: 'center',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15, shadowRadius: 15, elevation: 10,
+  },
+  confirmEmoji: { fontSize: 32, marginBottom: SPACING.sm },
+  confirmTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 8, textAlign: 'center' },
+  confirmMsg: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
+  confirmBtnClose: {
+    width: '100%',
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+  },
+  confirmBtnTextClose: { color: '#fff', fontWeight: '700', fontSize: 14 },
 });

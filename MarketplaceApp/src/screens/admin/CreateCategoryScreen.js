@@ -8,10 +8,13 @@ import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import { API_BASE_URL } from '../../config/env';
 
-export default function CreateCategoryScreen({ navigation }) {
+export default function CreateCategoryScreen({ route, navigation }) {
   const { fetchCategories } = useApp();
+  const editTarget = route.params?.category;
+  const isEdit = !!editTarget;
   const [loading, setLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [isImageDeleted, setIsImageDeleted] = useState(false);
 
   const pickImage = () => {
     if (Platform.OS === 'web') {
@@ -22,6 +25,7 @@ export default function CreateCategoryScreen({ navigation }) {
         const file = e.target.files[0];
         if (file) {
           setSelectedImage(file);
+          setIsImageDeleted(false);
         }
       };
       input.click();
@@ -31,22 +35,25 @@ export default function CreateCategoryScreen({ navigation }) {
   };
 
   const getPreviewUrl = (file) => {
-    if (!file) return null;
+    if (isImageDeleted) return null;
+    if (!file) {
+      return editTarget?.imageUrl || null;
+    }
     return URL.createObjectURL(file);
   };
 
   const [formData, setFormData] = useState({
-    name: '',
-    slug: '',
-    icon: '📦',
-    color: '#339AF0',
-    colorLight: '#E3F2FD',
-    description: '',
-    pricingType: 'fixed',
-    basePrice: '0',
-    unit: 'job',
-    popular: false,
-    eta: '30 min',
+    name: editTarget?.name || '',
+    slug: editTarget?.slug || '',
+    icon: editTarget?.icon || '📦',
+    color: editTarget?.color || '#339AF0',
+    colorLight: editTarget?.colorLight || '#E3F2FD',
+    description: editTarget?.description || '',
+    pricingType: editTarget?.pricingType || 'fixed',
+    basePrice: editTarget?.basePrice ? String(editTarget.basePrice) : '0',
+    unit: editTarget?.unit || 'job',
+    popular: editTarget?.popular || false,
+    eta: editTarget?.eta || '30 min',
   });
 
   const updateForm = (key, value) => setFormData(prev => ({ ...prev, [key]: value }));
@@ -80,22 +87,29 @@ export default function CreateCategoryScreen({ navigation }) {
       data.append('popular', String(formData.popular));
       data.append('eta', formData.eta);
 
+      if (isEdit) {
+        data.append('clearImage', String(isImageDeleted));
+      }
+
       if (selectedImage) {
         data.append('image', selectedImage);
       }
 
-      const response = await fetch(`${API_BASE_URL}/categories`, {
-        method: 'POST',
-        body: data
-      });
+      const response = await fetch(
+        isEdit ? `${API_BASE_URL}/categories/${editTarget.id}` : `${API_BASE_URL}/categories`,
+        {
+          method: isEdit ? 'PUT' : 'POST',
+          body: data
+        }
+      );
 
-      if (!response.ok) throw new Error('Failed to create category');
+      if (!response.ok) throw new Error(isEdit ? 'Failed to update category' : 'Failed to create category');
       
       await fetchCategories(); // Refresh global state
-      navigation.navigate('AdminDashboard', { toastMessage: 'Category created successfully!' });
+      navigation.navigate('AdminDashboard', { toastMessage: isEdit ? 'Category updated successfully!' : 'Category created successfully!' });
     } catch (error) {
       console.error(error);
-      showMsg('Error', 'Could not create category');
+      showMsg('Error', isEdit ? 'Could not update category' : 'Could not create category');
     } finally {
       setLoading(false);
     }
@@ -104,10 +118,10 @@ export default function CreateCategoryScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.navigate('AdminDashboard')} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create Category</Text>
+        <Text style={styles.headerTitle}>{isEdit ? 'Edit Category' : 'Create Category'}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -146,17 +160,47 @@ export default function CreateCategoryScreen({ navigation }) {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Category Cover Image</Text>
-          {selectedImage && (
-            <View style={{ marginBottom: 10, width: 120, height: 120, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border }}>
-              <Image source={{ uri: getPreviewUrl(selectedImage) }} style={{ width: '100%', height: '100%' }} />
+          <Text style={styles.label}>Category Icon Image</Text>
+          {getPreviewUrl(selectedImage) ? (
+            <View style={{ width: 80, height: 80, position: 'relative', marginTop: 4 }}>
+              <TouchableOpacity 
+                activeOpacity={0.8}
+                onPress={pickImage}
+                style={{ width: '100%', height: '100%', borderRadius: RADIUS.md, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border }}
+              >
+                <Image source={{ uri: getPreviewUrl(selectedImage) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedImage(null);
+                  setIsImageDeleted(true);
+                }}
+                style={{
+                  position: 'absolute',
+                  top: -8,
+                  right: -8,
+                  width: 22,
+                  height: 22,
+                  borderRadius: 11,
+                  backgroundColor: COLORS.danger,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.2,
+                  shadowRadius: 3,
+                  elevation: 4,
+                  zIndex: 20,
+                }}
+              >
+                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>✕</Text>
+              </TouchableOpacity>
             </View>
+          ) : (
+            <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
+              <Text style={styles.uploadBtnText}>Upload Image</Text>
+            </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.uploadBtn} onPress={pickImage}>
-            <Text style={styles.uploadBtnText}>
-              {selectedImage ? 'Change Image' : 'Select Image File'}
-            </Text>
-          </TouchableOpacity>
         </View>
 
         <View style={styles.formGroup}>
@@ -185,7 +229,7 @@ export default function CreateCategoryScreen({ navigation }) {
         </View>
 
         <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Category</Text>}
+          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{isEdit ? 'Save Changes' : 'Save Category'}</Text>}
         </TouchableOpacity>
 
       </ScrollView>

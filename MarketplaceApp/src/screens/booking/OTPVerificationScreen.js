@@ -54,7 +54,7 @@ export default function OTPVerificationScreen({ route, navigation }) {
     const result = await requestBookingOTP(targetEmail);
     setLoading(false);
     if (result.success) {
-      Alert.alert('Success', 'A new OTP has been sent to your email.');
+      Alert.alert('Success', `A new OTP has been sent to your ${targetEmail && targetEmail.includes('@') ? 'email' : 'phone number'}.`);
       setTimeLeft(600);
     } else {
       Alert.alert('Error', 'Failed to resend OTP. Please try again.');
@@ -67,12 +67,14 @@ export default function OTPVerificationScreen({ route, navigation }) {
     return `${m}:${s}`;
   };
 
+  const isEmailFormat = targetEmail && targetEmail.includes('@');
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={styles.container}>
-          <Text style={styles.icon}>✉️</Text>
-          <Text style={styles.title}>Verify your Email</Text>
+          <Text style={styles.icon}>{isEmailFormat ? '✉️' : '📱'}</Text>
+          <Text style={styles.title}>{isEmailFormat ? 'Verify your Email' : 'Verify your Phone'}</Text>
           <Text style={styles.subtitle}>
             We've sent a one-time code to {targetEmail}. Please enter it below to confirm.
           </Text>

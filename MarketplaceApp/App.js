@@ -92,6 +92,7 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      backBehavior="initialRoute"
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,

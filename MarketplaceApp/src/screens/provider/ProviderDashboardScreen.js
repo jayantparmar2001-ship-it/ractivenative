@@ -1,31 +1,64 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList, Switch, TouchableOpacity, Platform, TextInput } from 'react-native';
+import {
+  View, Text, StyleSheet, SafeAreaView, FlatList, Switch,
+  TouchableOpacity, Platform, ScrollView, TextInput, Alert, Modal
+} from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import JobAlertModal from '../../components/JobAlertModal';
 
 export default function ProviderDashboardScreen({ navigation }) {
-  const { currentUser, bookings, updateProviderStatus, logout, fetchAvailableBookings, acceptBooking, startBooking } = useApp();
+  const {
+    currentUser, bookings, updateProviderStatus, logout,
+    fetchAvailableBookings, acceptBooking, startBooking,
+    completeBooking, updateProviderProfile, categories
+  } = useApp();
+
   const [isUpdating, setIsUpdating] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [incomingJob, setIncomingJob] = useState(null);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [otpInputs, setOtpInputs] = useState({});
+  const [alertModalVisible, setAlertModalVisible] = useState(false);
 
+  // Tab state: 'jobs' | 'profile' | 'history'
+  const [activeTab, setActiveTab] = useState('jobs');
+
+  // Profile Editor states
+  const [editName, setEditName] = useState(currentUser?.name || '');
+  const [editPhone, setEditPhone] = useState(currentUser?.phone || '');
+  const [editPassword, setEditPassword] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState(
+    currentUser?.skills ? currentUser.skills.split(',').filter(Boolean) : []
+  );
+
+  // OTP start modal states
+  const [otpModalVisible, setOtpModalVisible] = useState(false);
+  const [otpJobId, setOtpJobId] = useState(null);
+  const [startOtpCode, setStartOtpCode] = useState('');
+
+  // Synchronize profile editor state when currentUser changes
+  useEffect(() => {
+    if (currentUser) {
+      setEditName(currentUser.name || '');
+      setEditPhone(currentUser.phone || '');
+      setSelectedSkills(currentUser.skills ? currentUser.skills.split(',').filter(Boolean) : []);
+    }
+  }, [currentUser]);
+
+  // Periodic polling for incoming jobs
   useEffect(() => {
     let interval;
-    if (currentUser?.isAvailable) {
+    if (currentUser?.isApproved && currentUser?.isAvailable) {
       interval = setInterval(async () => {
-        if (modalVisible || isAccepting) return; // Don't fetch if modal is already open or processing
+        if (alertModalVisible || isAccepting || otpModalVisible) return;
         const available = await fetchAvailableBookings(currentUser.id);
         if (available && available.length > 0) {
           setIncomingJob(available[0]);
-          setModalVisible(true);
+          setAlertModalVisible(true);
         }
       }, 5000);
     }
     return () => clearInterval(interval);
-  }, [currentUser?.isAvailable, modalVisible, isAccepting]);
+  }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible]);
 
   const isAcceptingRef = React.useRef(false);
 
@@ -33,13 +66,13 @@ export default function ProviderDashboardScreen({ navigation }) {
     if (isAcceptingRef.current || !incomingJob) return;
     isAcceptingRef.current = true;
     setIsAccepting(true);
-    setModalVisible(false);
+    setAlertModalVisible(false);
     
     const result = await acceptBooking(incomingJob.id, currentUser.id);
     if (result.success) {
-      alert("Job Accepted! You can now see the user details.");
+      Alert.alert("Job Accepted", "New job accepted! Verify user details in Assigned Jobs.");
     } else {
-      alert(result.error);
+      Alert.alert("Error", result.error);
     }
     setIncomingJob(null);
     setIsAccepting(false);
@@ -47,9 +80,8 @@ export default function ProviderDashboardScreen({ navigation }) {
   };
 
   const handleDeclineJob = () => {
-    setModalVisible(false);
+    setAlertModalVisible(false);
     setIncomingJob(null);
-    // In a real system, you might want to log the decline or prevent showing this exact job again
   };
 
   const toggleStatus = async () => {
@@ -58,111 +90,340 @@ export default function ProviderDashboardScreen({ navigation }) {
     const result = await updateProviderStatus(currentUser.id, newStatus);
     setIsUpdating(false);
     if (!result.success) {
-      alert(result.error);
+      Alert.alert("Error", result.error);
     }
   };
 
-  const handleStartJob = async (bookingId) => {
-    const otp = otpInputs[bookingId];
-    if (!otp || otp.length !== 4) {
-      alert("Please enter the 4-digit OTP provided by the user.");
+  const handleOpenOtpModal = (jobId) => {
+    setOtpJobId(jobId);
+    setStartOtpCode('');
+    setOtpModalVisible(true);
+  };
+
+  const handleStartJob = async () => {
+    if (startOtpCode.trim().length !== 4) {
+      Alert.alert("Invalid Code", "Please enter the 4-digit code from the customer.");
       return;
     }
-    const result = await startBooking(bookingId, currentUser.id, otp);
+    setOtpModalVisible(false);
+    const result = await startBooking(otpJobId, currentUser.id, startOtpCode.trim());
     if (result.success) {
-      alert("Job Started successfully!");
+      Alert.alert("Success", "Job started successfully!");
     } else {
-      alert(result.error);
+      Alert.alert("Error", result.error);
     }
   };
 
-  const renderBooking = ({ item }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.serviceName}>{item.serviceName}</Text>
-        <Text style={[styles.status, item.status === 'active' ? styles.statusActive : styles.statusUpcoming]}>
-          {item.status.toUpperCase()}
-        </Text>
-      </View>
-      <Text style={styles.date}>{item.scheduledDate ? `${item.scheduledDate} ${item.scheduledTime}` : 'ASAP'}</Text>
-      <Text style={styles.address}>📍 {item.address}</Text>
-      <Text style={styles.price}>₹{item.price}</Text>
-      {item.notes ? <Text style={styles.notes}>📝 {item.notes}</Text> : null}
-      
-      {item.status === 'active' && (
-        <View style={styles.otpSection}>
-          <TextInput
-            style={styles.otpInput}
-            placeholder="Enter User OTP"
-            placeholderTextColor={COLORS.textMuted}
-            keyboardType="number-pad"
-            maxLength={4}
-            value={otpInputs[item.id] || ''}
-            onChangeText={(text) => setOtpInputs({...otpInputs, [item.id]: text})}
-          />
-          <TouchableOpacity 
-            style={styles.startBtn}
-            onPress={() => handleStartJob(item.id)}
-          >
-            <Text style={styles.startBtnText}>Start Job</Text>
+  const handleCompleteJob = async (jobId) => {
+    Alert.alert(
+      "Complete Job",
+      "Are you sure you want to mark this job as completed?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Complete",
+          onPress: async () => {
+            const result = await completeBooking(jobId, currentUser.id);
+            if (result.success) {
+              Alert.alert("Success", "Job completed successfully!");
+            } else {
+              Alert.alert("Error", result.error);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editName.trim() || !editPhone.trim()) {
+      Alert.alert("Error", "Name and phone number are required.");
+      return;
+    }
+    const profilePayload = {
+      name: editName.trim(),
+      phone: editPhone.trim(),
+      skills: selectedSkills.join(','),
+    };
+    if (editPassword.trim()) {
+      profilePayload.password = editPassword.trim();
+    }
+    const result = await updateProviderProfile(currentUser.id, profilePayload);
+    if (result.success) {
+      Alert.alert("Success", "Profile updated successfully!");
+      setEditPassword('');
+    } else {
+      Alert.alert("Error", result.error);
+    }
+  };
+
+  const toggleSkill = (skillId) => {
+    if (selectedSkills.includes(skillId)) {
+      setSelectedSkills(prev => prev.filter(s => s !== skillId));
+    } else {
+      setSelectedSkills(prev => [...prev, skillId]);
+    }
+  };
+
+  // Filter bookings based on status for different tabs
+  const activeJobs = bookings ? bookings.filter(b => b.status === 'active' || b.status === 'in_progress') : [];
+  const completedJobs = bookings ? bookings.filter(b => b.status === 'completed' || b.status === 'cancelled') : [];
+
+  const getStatusBadgeColor = (status) => {
+    switch (status) {
+      case 'in_progress': return { bg: COLORS.primary + '15', text: COLORS.primary, label: 'In Progress' };
+      case 'active': return { bg: '#ff922b15', text: '#ff922b', label: 'Pending Start' };
+      case 'completed': return { bg: COLORS.success + '15', text: COLORS.success, label: 'Completed' };
+      default: return { bg: COLORS.textMuted + '15', text: COLORS.textMuted, label: status.toUpperCase() };
+    }
+  };
+
+  const renderBooking = ({ item }) => {
+    const badge = getStatusBadgeColor(item.status);
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.serviceName}>{item.serviceName}</Text>
+          <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.statusText, { color: badge.text }]}>{badge.label}</Text>
+          </View>
+        </View>
+        <Text style={styles.date}>🕒 {item.scheduledDate ? `${item.scheduledDate} ${item.scheduledTime}` : 'ASAP'}</Text>
+        <Text style={styles.address}>📍 {item.address}</Text>
+        <Text style={styles.price}>Price: ₹{item.price}</Text>
+        {item.notes ? <Text style={styles.notes}>📝 Notes: {item.notes}</Text> : null}
+
+        {/* Render contextual action buttons based on job status */}
+        {item.status === 'active' && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => handleOpenOtpModal(item.id)}>
+            <Text style={styles.actionBtnText}>🔑 Start Job (Enter OTP)</Text>
           </TouchableOpacity>
-        </View>
-      )}
-      
-      {item.status === 'in_progress' && (
-        <View style={styles.inProgressSection}>
-          <Text style={styles.inProgressText}>Job is currently In Progress</Text>
-        </View>
-      )}
-    </View>
-  );
+        )}
+        {item.status === 'in_progress' && (
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: COLORS.success }]} onPress={() => handleCompleteJob(item.id)}>
+            <Text style={styles.actionBtnText}>✅ Complete Job</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
+      {/* Header section */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.greeting}>Provider Dashboard</Text>
-          <Text style={styles.email}>{currentUser?.email}</Text>
+          <Text style={styles.greeting}>GharSeva Pro Hub</Text>
+          <Text style={styles.proName}>Welcome, {currentUser?.name || 'Provider'}</Text>
         </View>
         <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.statusSection}>
-        <Text style={styles.statusLabel}>Accepting New Jobs?</Text>
-        <Switch
-          value={currentUser?.isAvailable}
-          onValueChange={toggleStatus}
-          disabled={isUpdating}
-          trackColor={{ false: COLORS.border, true: COLORS.success || '#10b981' }}
-          thumbColor={Platform.OS === 'ios' ? '#fff' : (currentUser?.isAvailable ? '#fff' : '#f4f3f4')}
-        />
-      </View>
-
-      <View style={styles.listContainer}>
-        <Text style={styles.sectionTitle}>My Assigned Jobs</Text>
-        {bookings && bookings.length > 0 ? (
-          <FlatList
-            data={bookings}
-            keyExtractor={item => item.id.toString()}
-            renderItem={renderBooking}
-            contentContainerStyle={{ paddingBottom: SPACING.xl }}
-          />
-        ) : (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>😴</Text>
-            <Text style={styles.emptyText}>No assigned jobs yet.</Text>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        {/* Availability Toggle */}
+        <View style={[
+          styles.statusSection,
+          currentUser?.isAvailable ? styles.statusOnline : styles.statusOffline
+        ]}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.statusTitle}>
+              {currentUser?.isAvailable ? '🟢 Online & Active' : '⚪ Offline & Resting'}
+            </Text>
+            <Text style={styles.statusSub}>
+              {currentUser?.isAvailable ? 'You are visible for customer requests.' : 'Toggle to receive new jobs.'}
+            </Text>
           </View>
-        )}
-      </View>
+          <Switch
+            value={currentUser?.isAvailable}
+            onValueChange={toggleStatus}
+            disabled={isUpdating}
+            trackColor={{ false: COLORS.border, true: COLORS.success }}
+            thumbColor="#fff"
+          />
+        </View>
 
-      <JobAlertModal 
-        visible={modalVisible}
+        {/* Custom Segmented Tabs */}
+        <View style={styles.tabContainer}>
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'jobs' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('jobs')}
+          >
+            <Text style={[styles.tabButtonText, activeTab === 'jobs' && styles.tabButtonTextActive]}>
+              Assigned ({activeJobs.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'profile' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('profile')}
+          >
+            <Text style={[styles.tabButtonText, activeTab === 'profile' && styles.tabButtonTextActive]}>
+              Profile & Skills
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'history' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('history')}
+          >
+            <Text style={[styles.tabButtonText, activeTab === 'history' && styles.tabButtonTextActive]}>
+              History ({completedJobs.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Tab Contents */}
+        <View style={styles.contentSection}>
+          {activeTab === 'jobs' && (
+            <View>
+              {activeJobs.length > 0 ? (
+                <FlatList
+                  data={activeJobs}
+                  keyExtractor={item => item.id.toString()}
+                  renderItem={renderBooking}
+                  scrollEnabled={false}
+                  contentContainerStyle={{ paddingBottom: SPACING.lg }}
+                />
+              ) : (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyIcon}>😴</Text>
+                  <Text style={styles.emptyText}>No assigned jobs yet.</Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {activeTab === 'history' && (
+            <View>
+              {completedJobs.length > 0 ? (
+                <FlatList
+                  data={completedJobs}
+                  keyExtractor={item => item.id.toString()}
+                  renderItem={renderBooking}
+                  scrollEnabled={false}
+                  contentContainerStyle={{ paddingBottom: SPACING.lg }}
+                />
+              ) : (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyIcon}>📂</Text>
+                  <Text style={styles.emptyText}>No completed jobs found.</Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {activeTab === 'profile' && (
+            <View style={styles.profileContainer}>
+              <Text style={styles.sectionTitle}>Edit Profile details</Text>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder="Enter full name"
+                  placeholderTextColor={COLORS.textMuted}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Phone Number</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editPhone}
+                  onChangeText={setEditPhone}
+                  placeholder="Enter phone number"
+                  placeholderTextColor={COLORS.textMuted}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>New Password (leave empty to keep current)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editPassword}
+                  onChangeText={setEditPassword}
+                  placeholder="Enter new password"
+                  placeholderTextColor={COLORS.textMuted}
+                  secureTextEntry
+                />
+              </View>
+
+              <Text style={[styles.sectionTitle, { marginTop: SPACING.lg }]}>My Service Skills</Text>
+              <Text style={styles.skillsDesc}>Select services you are qualified to provide:</Text>
+
+              <View style={styles.skillsWrapper}>
+                {categories && categories.map(cat => {
+                  const isSelected = selectedSkills.includes(cat.id);
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[styles.skillChip, isSelected && styles.skillChipActive]}
+                      onPress={() => toggleSkill(cat.id)}
+                    >
+                      <Text style={[styles.skillChipText, isSelected && styles.skillChipTextActive]}>
+                        {cat.icon} {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile}>
+                <Text style={styles.saveBtnText}>Save Profile Updates</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Accept Alert Dialog Modal */}
+      <JobAlertModal
+        visible={alertModalVisible}
         booking={incomingJob}
         onAccept={handleAcceptJob}
         onDecline={handleDeclineJob}
       />
+
+      {/* Start Job OTP verification code overlay modal */}
+      <Modal
+        visible={otpModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setOtpModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalEmoji}>🔑</Text>
+            <Text style={styles.modalTitle}>Enter Job Start OTP</Text>
+            <Text style={styles.modalDesc}>
+              Ask the customer for the 4-digit code shown on their booking card to verify and begin job.
+            </Text>
+            <TextInput
+              style={styles.otpInput}
+              value={startOtpCode}
+              onChangeText={setStartOtpCode}
+              placeholder="e.g. 1234"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="number-pad"
+              maxLength={4}
+              autoFocus
+            />
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity style={[styles.modalBtn, styles.modalBtnCancel]} onPress={() => setOtpModalVisible(false)}>
+                <Text style={styles.modalBtnTextCancel}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalBtn, styles.modalBtnSubmit]} onPress={handleStartJob}>
+                <Text style={styles.modalBtnTextSubmit}>Start Job</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -171,52 +432,111 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   header: { 
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.border 
+    padding: SPACING.lg, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    backgroundColor: '#fff'
   },
-  greeting: { fontSize: 24, fontWeight: '800', color: COLORS.textPrimary },
-  email: { fontSize: 14, color: COLORS.textSecondary },
-  logoutBtn: { backgroundColor: COLORS.danger + '20', paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.md },
+  greeting: { fontSize: 22, fontWeight: '800', color: COLORS.textPrimary },
+  proName: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
+  logoutBtn: { backgroundColor: COLORS.danger + '10', paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.md },
   logoutText: { color: COLORS.danger, fontWeight: '700', fontSize: 12 },
   
   statusSection: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: COLORS.bgSoft, margin: SPACING.lg, padding: SPACING.lg,
-    borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border
+    margin: SPACING.lg, padding: SPACING.lg, borderRadius: RADIUS.lg,
+    borderWidth: 1
   },
-  statusLabel: { fontSize: 16, fontWeight: '600', color: COLORS.textPrimary },
-  
-  listContainer: { flex: 1, paddingHorizontal: SPACING.lg },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary, marginBottom: SPACING.md },
+  statusOnline: { backgroundColor: '#e2f9f0', borderColor: '#b3f2db' },
+  statusOffline: { backgroundColor: '#f1f3f5', borderColor: '#dee2e6' },
+  statusTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
+  statusSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgSoft || '#f8f9fa',
+    marginHorizontal: SPACING.lg,
+    padding: 4,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border
+  },
+  tabButton: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: RADIUS.sm },
+  tabButtonActive: { backgroundColor: '#fff', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2 },
+  tabButtonText: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
+  tabButtonTextActive: { color: COLORS.primary, fontWeight: '700' },
+
+  contentSection: { padding: SPACING.lg },
   
   card: {
-    backgroundColor: COLORS.bgSoft, padding: SPACING.md, borderRadius: RADIUS.md,
-    marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.border
+    backgroundColor: '#fff', padding: SPACING.lg, borderRadius: RADIUS.lg,
+    marginBottom: SPACING.lg, borderWidth: 1, borderColor: COLORS.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05, shadowRadius: 8, elevation: 2
   },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  serviceName: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
-  status: { fontSize: 10, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.sm },
-  statusActive: { backgroundColor: COLORS.success + '20', color: COLORS.success },
-  statusUpcoming: { backgroundColor: COLORS.primary + '20', color: COLORS.primary },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
+  serviceName: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.sm },
+  statusText: { fontSize: 11, fontWeight: '800' },
+
+  date: { fontSize: 14, color: COLORS.textPrimary, fontWeight: '500', marginBottom: 6 },
+  address: { fontSize: 14, color: COLORS.textSecondary, marginBottom: 6 },
+  price: { fontSize: 15, fontWeight: '800', color: COLORS.primary, marginBottom: 8 },
+  notes: { fontSize: 13, color: COLORS.textMuted, backgroundColor: '#f8f9fa', padding: 8, borderRadius: RADIUS.sm, fontStyle: 'italic' },
+
+  actionBtn: {
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.md,
+    padding: 12, alignItems: 'center', marginTop: SPACING.md
+  },
+  actionBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
+  emptyIcon: { fontSize: 50, marginBottom: 12 },
+  emptyText: { fontSize: 15, color: COLORS.textSecondary, fontWeight: '600' },
+
+  profileContainer: {
+    backgroundColor: '#fff', padding: SPACING.lg, borderRadius: RADIUS.lg,
+    borderWidth: 1, borderColor: COLORS.border
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: COLORS.textPrimary, marginBottom: SPACING.md },
+  skillsDesc: { fontSize: 13, color: COLORS.textSecondary, marginBottom: SPACING.md },
+  inputGroup: { marginBottom: SPACING.md },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 6 },
+  input: {
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md, paddingVertical: 10, fontSize: 14,
+    color: COLORS.textPrimary, backgroundColor: '#f8f9fa'
+  },
+  skillsWrapper: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.lg },
+  skillChip: {
+    flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1, borderColor: COLORS.border,
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: RADIUS.lg,
+    backgroundColor: '#f8f9fa'
+  },
+  skillChipActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primary + '10' },
+  skillChipText: { fontSize: 13, fontWeight: '500', color: COLORS.textSecondary },
+  skillChipTextActive: { color: COLORS.primary, fontWeight: '700' },
   
-  date: { fontSize: 14, color: COLORS.textSecondary, marginBottom: 4 },
-  address: { fontSize: 14, color: COLORS.textPrimary, marginBottom: 4 },
-  price: { fontSize: 16, fontWeight: '800', color: COLORS.primary, marginTop: 4 },
-  notes: { fontSize: 12, color: COLORS.textMuted, fontStyle: 'italic', marginTop: 8 },
-  
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
-  emptyIcon: { fontSize: 40, marginBottom: 12 },
-  emptyText: { fontSize: 16, color: COLORS.textSecondary, fontWeight: '500' },
-  
-  otpSection: { flexDirection: 'row', marginTop: SPACING.md, gap: 10, alignItems: 'center' },
+  saveBtn: {
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.md,
+    padding: 14, alignItems: 'center', marginTop: SPACING.xs
+  },
+  saveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  modalContent: { width: '85%', maxWidth: 320, backgroundColor: '#fff', padding: SPACING.lg, borderRadius: RADIUS.lg, alignItems: 'center' },
+  modalEmoji: { fontSize: 40, marginBottom: 12 },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 8 },
+  modalDesc: { fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 18, marginBottom: SPACING.md },
   otpInput: {
-    flex: 1, backgroundColor: COLORS.bg, borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md, paddingVertical: 8,
-    borderWidth: 1, borderColor: COLORS.border, color: COLORS.textPrimary,
-    fontSize: 16, letterSpacing: 2, textAlign: 'center'
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
+    width: '100%', paddingVertical: 12, fontSize: 20, fontWeight: '700',
+    textAlign: 'center', color: COLORS.textPrimary, backgroundColor: '#f8f9fa',
+    letterSpacing: 6, marginBottom: SPACING.lg
   },
-  startBtn: { backgroundColor: COLORS.success, paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADIUS.sm },
-  startBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  
-  inProgressSection: { marginTop: SPACING.md, padding: SPACING.sm, backgroundColor: COLORS.primary + '20', borderRadius: RADIUS.sm, alignItems: 'center' },
-  inProgressText: { color: COLORS.primary, fontWeight: '700', fontSize: 14 }
+  modalBtnRow: { flexDirection: 'row', gap: 10, width: '100%' },
+  modalBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center' },
+  modalBtnCancel: { backgroundColor: '#f1f3f5' },
+  modalBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700' },
+  modalBtnSubmit: { backgroundColor: COLORS.primary },
+  modalBtnTextSubmit: { color: '#fff', fontWeight: '700' }
 });

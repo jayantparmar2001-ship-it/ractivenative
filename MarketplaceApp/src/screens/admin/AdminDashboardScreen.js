@@ -7,12 +7,31 @@ import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 
 export default function AdminDashboardScreen({ route, navigation }) {
-  const { categories, deleteCategory, deleteService } = useApp();
+  const { categories, deleteCategory, deleteService, fetchPendingProviders, approveProvider, rejectProvider } = useApp();
 
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [activeMenuId, setActiveMenuId] = useState(null);
+  const [activeMenuType, setActiveMenuType] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+
+  const [activeTab, setActiveTab] = useState('categories'); // 'categories' or 'providers'
+  const [pendingProviders, setPendingProviders] = useState([]);
+  const [loadingProviders, setLoadingProviders] = useState(false);
+
+  const loadPendingProviders = async () => {
+    setLoadingProviders(true);
+    const data = await fetchPendingProviders();
+    setPendingProviders(data);
+    setLoadingProviders(false);
+  };
+
+  React.useEffect(() => {
+    if (activeTab === 'providers') {
+      loadPendingProviders();
+    }
+  }, [activeTab]);
 
   React.useEffect(() => {
     if (route.params?.toastMessage) {
@@ -46,11 +65,21 @@ export default function AdminDashboardScreen({ route, navigation }) {
     setDeleteConfirmVisible(true);
   };
 
+  const toggleMenu = (type, id) => {
+    if (activeMenuId === id && activeMenuType === type) {
+      setActiveMenuId(null);
+      setActiveMenuType(null);
+    } else {
+      setActiveMenuId(id);
+      setActiveMenuType(type);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Admin Dashboard</Text>
@@ -58,6 +87,17 @@ export default function AdminDashboardScreen({ route, navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
+        {activeMenuId !== null && (
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => {
+              setActiveMenuId(null);
+              setActiveMenuType(null);
+            }}
+          />
+        )}
+
         <View style={styles.actionsRow}>
           <TouchableOpacity 
             style={styles.actionBtn}
@@ -75,55 +115,198 @@ export default function AdminDashboardScreen({ route, navigation }) {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionTitle}>Existing Categories ({categories.length})</Text>
+        <View style={styles.tabsRow}>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'categories' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('categories')}
+          >
+            <Text style={[styles.tabText, activeTab === 'categories' && styles.tabTextActive]}>Categories & Services</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'providers' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('providers')}
+          >
+            <Text style={[styles.tabText, activeTab === 'providers' && styles.tabTextActive]}>Pending Providers</Text>
+          </TouchableOpacity>
+        </View>
 
-        {categories.map((cat) => (
-          <View key={cat.id} style={styles.categoryCard}>
-            <View style={styles.catHeader}>
-              <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
-                {cat.imageUrl ? (
-                  <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                ) : (
-                  <Text style={styles.catEmoji}>{cat.icon}</Text>
-                )}
+        {activeTab === 'providers' ? (
+          <View style={{ marginTop: SPACING.sm }}>
+            <Text style={styles.sectionTitle}>Pending Providers ({pendingProviders.length})</Text>
+            {loadingProviders ? (
+              <Text style={{ textAlign: 'center', color: COLORS.textSecondary, marginVertical: 20 }}>Loading...</Text>
+            ) : pendingProviders.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyEmoji}>🎉</Text>
+                <Text style={styles.emptyText}>No pending provider requests!</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.catName}>{cat.name}</Text>
-                <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
-              </View>
-              <View style={[styles.badge, cat.popular && styles.badgePopular]}>
-                <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
-                  {cat.popular ? 'Popular' : 'Standard'}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => confirmDeleteCategory(cat)} style={styles.deleteBtn}>
-                <Text style={styles.deleteIcon}>🗑️</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.serviceList}>
-              <Text style={styles.serviceHeader}>Services ({cat.services?.length || 0}):</Text>
-              {cat.services?.map(srv => (
-                <View key={srv.id} style={styles.serviceRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.serviceName}>• {srv.name}</Text>
-                    {srv.images && srv.images.length > 0 && (
-                      <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 8 }}>
-                        {srv.images.map((img, idx) => (
-                          <Image key={idx} source={{ uri: img }} style={{ width: 30, height: 30, borderRadius: 4 }} resizeMode="cover" />
-                        ))}
-                      </View>
-                    )}
+            ) : (
+              pendingProviders.map((pro) => (
+                <View key={pro.id} style={styles.proCard}>
+                  <View style={styles.proInfo}>
+                    <View style={styles.proAvatar}>
+                      <Text style={styles.proAvatarText}>{pro.name.charAt(0).toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={styles.proName}>{pro.name}</Text>
+                      <Text style={styles.proEmail}>{pro.email}</Text>
+                    </View>
                   </View>
-                  <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
-                  <TouchableOpacity onPress={() => confirmDeleteService(srv)} style={styles.deleteServiceBtn}>
-                    <Text style={styles.deleteIconSmall}>🗑️</Text>
-                  </TouchableOpacity>
+                  <View style={styles.proActions}>
+                    <TouchableOpacity 
+                      style={[styles.proBtn, styles.proBtnApprove]} 
+                      onPress={async () => {
+                        const res = await approveProvider(pro.id);
+                        if (res.success) {
+                          Alert.alert("Success", "Provider approved and notified!");
+                          loadPendingProviders();
+                        } else {
+                          Alert.alert("Error", res.error);
+                        }
+                      }}
+                    >
+                      <Text style={styles.proBtnText}>Approve</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity 
+                      style={[styles.proBtn, styles.proBtnReject]} 
+                      onPress={async () => {
+                        Alert.alert(
+                          "Reject Application",
+                          `Are you sure you want to reject and delete registration for ${pro.name}?`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Reject",
+                              style: "destructive",
+                              onPress: async () => {
+                                const res = await rejectProvider(pro.id);
+                                if (res.success) {
+                                  loadPendingProviders();
+                                } else {
+                                  Alert.alert("Error", res.error);
+                                }
+                              }
+                            }
+                          ]
+                        );
+                      }}
+                    >
+                      <Text style={[styles.proBtnText, { color: COLORS.danger }]}>Reject</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              ))}
-            </View>
+              ))
+            )}
           </View>
-        ))}
+        ) : (
+          <>
+            <Text style={styles.sectionTitle}>Existing Categories ({categories.length})</Text>
+
+            {categories.map((cat) => {
+              const isCatMenuOpen = activeMenuId === cat.id && activeMenuType === 'category';
+              return (
+                <View key={cat.id} style={[styles.categoryCard, isCatMenuOpen && { zIndex: 100 }]}>
+                  <View style={[styles.catHeader, isCatMenuOpen && { zIndex: 100 }]}>
+                    <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
+                      {cat.imageUrl ? (
+                        <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                      ) : (
+                        <Text style={styles.catEmoji}>{cat.icon}</Text>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.catName}>{cat.name}</Text>
+                      <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
+                    </View>
+                    <View style={[styles.badge, cat.popular && styles.badgePopular]}>
+                      <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
+                        {cat.popular ? 'Popular' : 'Standard'}
+                      </Text>
+                    </View>
+                    <View style={{ position: 'relative', zIndex: 10 }}>
+                      <TouchableOpacity onPress={() => toggleMenu('category', cat.id)} style={styles.dotsBtn}>
+                        <Text style={styles.dotsIcon}>⋮</Text>
+                      </TouchableOpacity>
+                      {isCatMenuOpen && (
+                        <View style={styles.dropdownMenu}>
+                          <TouchableOpacity 
+                            style={styles.dropdownItem} 
+                            onPress={() => {
+                              setActiveMenuId(null);
+                              setActiveMenuType(null);
+                              navigation.navigate('CreateCategory', { category: cat });
+                            }}
+                          >
+                            <Text style={styles.dropdownText}>✏️ Edit</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity 
+                            style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
+                            onPress={() => {
+                              setActiveMenuId(null);
+                              setActiveMenuType(null);
+                              confirmDeleteCategory(cat);
+                            }}
+                          >
+                            <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+
+                  <View style={styles.serviceList}>
+                    <Text style={styles.serviceHeader}>SERVICES AVAILABLE</Text>
+                    {(!cat.services || cat.services.length === 0) && (
+                      <Text style={{ fontSize: 13, color: COLORS.textMuted, fontStyle: 'italic' }}>No services added yet</Text>
+                    )}
+                    {cat.services && cat.services.map((srv) => {
+                      const isSrvMenuOpen = activeMenuId === srv.id && activeMenuType === 'service';
+                      return (
+                        <View key={srv.id} style={[styles.serviceRow, isSrvMenuOpen && { zIndex: 100 }]}>
+                          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={styles.serviceName}>{srv.name}</Text>
+                          </View>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
+                            <View style={{ position: 'relative', zIndex: 10 }}>
+                              <TouchableOpacity onPress={() => toggleMenu('service', srv.id)} style={styles.dotsServiceBtn}>
+                                <Text style={styles.dotsIconSmall}>⋮</Text>
+                              </TouchableOpacity>
+                              {isSrvMenuOpen && (
+                                <View style={styles.dropdownMenu}>
+                                  <TouchableOpacity 
+                                    style={styles.dropdownItem} 
+                                    onPress={() => {
+                                      setActiveMenuId(null);
+                                      setActiveMenuType(null);
+                                      navigation.navigate('CreateService', { service: srv });
+                                    }}
+                                  >
+                                    <Text style={styles.dropdownText}>✏️ Edit</Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity 
+                                    style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
+                                    onPress={() => {
+                                      setActiveMenuId(null);
+                                      setActiveMenuType(null);
+                                      confirmDeleteService(srv);
+                                    }}
+                                  >
+                                    <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
+                                  </TouchableOpacity>
+                                </View>
+                              )}
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
+          </>
+        )}
         <View style={{ height: 40 }} />
       </ScrollView>
 
@@ -222,10 +405,38 @@ const styles = StyleSheet.create({
   serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   serviceName: { fontSize: 13, color: COLORS.textPrimary },
   servicePrice: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginRight: 8 },
-  deleteBtn: { padding: 4, marginLeft: 8 },
-  deleteIcon: { fontSize: 18 },
-  deleteServiceBtn: { padding: 4 },
-  deleteIconSmall: { fontSize: 14 },
+  dotsBtn: { paddingHorizontal: 12, paddingVertical: 6, marginLeft: 8 },
+  dotsIcon: { fontSize: 22, fontWeight: '900', color: COLORS.textSecondary },
+  dotsServiceBtn: { paddingHorizontal: 10, paddingVertical: 4 },
+  dotsIconSmall: { fontSize: 16, fontWeight: '900', color: COLORS.textMuted },
+  dropdownMenu: {
+    position: 'absolute',
+    top: 36,
+    right: 0,
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    width: 100,
+    zIndex: 100,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  dropdownItem: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  dropdownText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
   confirmOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center', alignItems: 'center',
@@ -254,4 +465,115 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05, shadowRadius: 8, elevation: 3, zIndex: 100,
   },
   toastText: { color: '#2b8a3e', fontSize: 13, fontWeight: '700' },
+  tabsRow: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgSoft,
+    borderRadius: RADIUS.md,
+    padding: 4,
+    marginVertical: SPACING.md,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: RADIUS.md - 2,
+  },
+  tabBtnActive: {
+    backgroundColor: '#fff',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1, shadowRadius: 4, elevation: 2,
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  tabTextActive: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  emptyBox: {
+    backgroundColor: COLORS.bgSoft,
+    borderRadius: RADIUS.lg,
+    padding: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  emptyEmoji: {
+    fontSize: 32,
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  proCard: {
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
+  },
+  proInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  proAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.primaryLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  proAvatarText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  proName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  proEmail: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  proActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: SPACING.sm,
+  },
+  proBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proBtnApprove: {
+    backgroundColor: COLORS.primary,
+  },
+  proBtnReject: {
+    backgroundColor: '#FFF0F0',
+    borderWidth: 1,
+    borderColor: COLORS.danger + '30',
+  },
+  proBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+  },
 });
