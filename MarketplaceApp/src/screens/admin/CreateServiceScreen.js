@@ -8,13 +8,18 @@ import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import { API_BASE_URL } from '../../config/env';
 
-export default function CreateServiceScreen({ navigation }) {
+export default function CreateServiceScreen({ route, navigation }) {
   const { categories, fetchCategories } = useApp();
+  const editTarget = route.params?.service;
+  const isEdit = !!editTarget;
   const [loading, setLoading] = useState(false);
   
-  // Pick the first category by default if available
-  const [selectedCatId, setSelectedCatId] = useState(categories[0]?.id || null);
-  const [selectedImages, setSelectedImages] = useState([]);
+  // Pick the first category by default if available (or category of service being edited)
+  const initialCatId = editTarget
+    ? categories.find(c => c.services?.some(s => s.id === editTarget.id))?.id
+    : (categories[0]?.id || null);
+  const [selectedCatId, setSelectedCatId] = useState(initialCatId);
+  const [selectedImages, setSelectedImages] = useState(editTarget?.images || []);
 
   const pickMultipleImages = () => {
     if (Platform.OS === 'web') {
@@ -56,17 +61,20 @@ export default function CreateServiceScreen({ navigation }) {
     setSelectedImages(prev => prev.filter((_, idx) => idx !== index));
   };
 
-  const getPreviewUrl = (file) => {
-    if (!file) return null;
-    return URL.createObjectURL(file);
+  const getPreviewUrl = (item) => {
+    if (!item) return null;
+    if (typeof item === 'string') {
+      return item; // Cloudinary image URL
+    }
+    return URL.createObjectURL(item); // File object preview URL
   };
 
   const [formData, setFormData] = useState({
-    name: '',
-    slug: '',
-    desc: '',
-    price: '0',
-    unit: 'job',
+    name: editTarget?.name || '',
+    slug: editTarget?.slug || '',
+    desc: editTarget?.desc || '',
+    price: editTarget?.price ? String(editTarget.price) : '0',
+    unit: editTarget?.unit || 'job',
   });
 
   const updateForm = (key, value) => setFormData(prev => ({ ...prev, [key]: value }));
@@ -98,24 +106,31 @@ export default function CreateServiceScreen({ navigation }) {
       data.append('price', String(parseInt(formData.price) || 0));
       data.append('unit', formData.unit);
 
-      if (selectedImages && selectedImages.length > 0) {
-        selectedImages.forEach((file) => {
-          data.append('images', file);
-        });
-      }
+      // Distinguish between new files and existing URLs
+      selectedImages.forEach((item) => {
+        if (typeof item === 'string') {
+          data.append('existingImages', item);
+        } else {
+          data.append('images', item);
+        }
+      });
 
-      const response = await fetch(`${API_BASE_URL}/services/category/${selectedCatId}`, {
-        method: 'POST',
+      const url = isEdit 
+        ? `${API_BASE_URL}/services/${editTarget.id}` 
+        : `${API_BASE_URL}/services/category/${selectedCatId}`;
+        
+      const response = await fetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
         body: data
       });
 
-      if (!response.ok) throw new Error('Failed to create service');
+      if (!response.ok) throw new Error(isEdit ? 'Failed to update service' : 'Failed to create service');
       
-      await fetchCategories(); // Refresh global state to get new service
-      navigation.navigate('AdminDashboard', { toastMessage: 'Service item created successfully!' });
+      await fetchCategories(); // Refresh global state to get new/updated service
+      navigation.navigate('AdminDashboard', { toastMessage: isEdit ? 'Service item updated successfully!' : 'Service item created successfully!' });
     } catch (error) {
       console.error(error);
-      showMsg('Error', 'Could not create service');
+      showMsg('Error', isEdit ? 'Could not update service' : 'Could not create service');
     } finally {
       setLoading(false);
     }
@@ -124,43 +139,48 @@ export default function CreateServiceScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.navigate('AdminDashboard')} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Create Service</Text>
+        <Text style={styles.headerTitle}>{isEdit ? 'Edit Service' : 'Create Service'}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         
-        <View style={styles.formGroup}>
-          <Text style={styles.label}>Select Category</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row' }}>
-            {categories.map(cat => (
-              <TouchableOpacity 
-                key={cat.id} 
-                style={[styles.catPill, selectedCatId === cat.id && styles.catPillSelected]}
-                onPress={() => setSelectedCatId(cat.id)}
-              >
-                <Text style={styles.catPillText}>{cat.icon} {cat.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+        {!isEdit && (
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Select Category</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row' }}>
+              {categories.map(cat => (
+                <TouchableOpacity 
+                  key={cat.id}
+                  style={[
+                    styles.catPill, 
+                    selectedCatId === cat.id && styles.catPillSelected
+                  ]}
+                  onPress={() => setSelectedCatId(cat.id)}
+                >
+                  <Text style={[
+                    styles.catPillText, 
+                    selectedCatId === cat.id && styles.catPillTextSelected
+                  ]}>
+                    {cat.icon} {cat.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Service Name</Text>
-          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Pest Control Full Home" />
+          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Ceiling Fan Installation" />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Slug (Unique ID)</Text>
-          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. pest-control-home" autoCapitalize="none" />
-        </View>
-
-        <View style={styles.formGroup}>
-          <Text style={styles.label}>Description</Text>
-          <TextInput style={styles.input} value={formData.desc} onChangeText={t => updateForm('desc', t)} placeholder="What's included?" multiline />
+          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. ceiling-fan-install" autoCapitalize="none" />
         </View>
 
         <View style={styles.formGroup}>
@@ -197,6 +217,11 @@ export default function CreateServiceScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
+        <View style={styles.formGroup}>
+          <Text style={styles.label}>Description</Text>
+          <TextInput style={[styles.input, { height: 80, textAlignVertical: 'top' }]} value={formData.desc} onChangeText={t => updateForm('desc', t)} placeholder="Describe what is included in the service" multiline />
+        </View>
+
         <View style={styles.row}>
           <View style={[styles.formGroup, { flex: 1 }]}>
             <Text style={styles.label}>Price (₹)</Text>
@@ -231,6 +256,7 @@ const styles = StyleSheet.create({
   catPill: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.full, paddingHorizontal: 16, paddingVertical: 8, marginRight: 8 },
   catPillSelected: { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primary },
   catPillText: { fontSize: 14, color: COLORS.textPrimary, fontWeight: '600' },
+  catPillTextSelected: { color: COLORS.primary },
   submitBtn: { backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACING.xl },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   uploadBtn: {

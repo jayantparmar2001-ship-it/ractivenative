@@ -11,6 +11,8 @@ export default function AdminDashboardScreen({ route, navigation }) {
 
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [activeMenuId, setActiveMenuId] = useState(null);
+  const [activeMenuType, setActiveMenuType] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -46,11 +48,21 @@ export default function AdminDashboardScreen({ route, navigation }) {
     setDeleteConfirmVisible(true);
   };
 
+  const toggleMenu = (type, id) => {
+    if (activeMenuId === id && activeMenuType === type) {
+      setActiveMenuId(null);
+      setActiveMenuType(null);
+    } else {
+      setActiveMenuId(id);
+      setActiveMenuType(type);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })} style={styles.backBtn}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Admin Dashboard</Text>
@@ -58,6 +70,17 @@ export default function AdminDashboardScreen({ route, navigation }) {
       </View>
 
       <ScrollView contentContainerStyle={styles.container}>
+        {activeMenuId !== null && (
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => {
+              setActiveMenuId(null);
+              setActiveMenuType(null);
+            }}
+          />
+        )}
+
         <View style={styles.actionsRow}>
           <TouchableOpacity 
             style={styles.actionBtn}
@@ -77,53 +100,111 @@ export default function AdminDashboardScreen({ route, navigation }) {
 
         <Text style={styles.sectionTitle}>Existing Categories ({categories.length})</Text>
 
-        {categories.map((cat) => (
-          <View key={cat.id} style={styles.categoryCard}>
-            <View style={styles.catHeader}>
-              <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
-                {cat.imageUrl ? (
-                  <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                ) : (
-                  <Text style={styles.catEmoji}>{cat.icon}</Text>
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.catName}>{cat.name}</Text>
-                <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
-              </View>
-              <View style={[styles.badge, cat.popular && styles.badgePopular]}>
-                <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
-                  {cat.popular ? 'Popular' : 'Standard'}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => confirmDeleteCategory(cat)} style={styles.deleteBtn}>
-                <Text style={styles.deleteIcon}>🗑️</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.serviceList}>
-              <Text style={styles.serviceHeader}>Services ({cat.services?.length || 0}):</Text>
-              {cat.services?.map(srv => (
-                <View key={srv.id} style={styles.serviceRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.serviceName}>• {srv.name}</Text>
-                    {srv.images && srv.images.length > 0 && (
-                      <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 8 }}>
-                        {srv.images.map((img, idx) => (
-                          <Image key={idx} source={{ uri: img }} style={{ width: 30, height: 30, borderRadius: 4 }} resizeMode="cover" />
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
-                  <TouchableOpacity onPress={() => confirmDeleteService(srv)} style={styles.deleteServiceBtn}>
-                    <Text style={styles.deleteIconSmall}>🗑️</Text>
-                  </TouchableOpacity>
+        {categories.map((cat) => {
+          const isCatMenuOpen = activeMenuId === cat.id && activeMenuType === 'category';
+          return (
+            <View key={cat.id} style={[styles.categoryCard, isCatMenuOpen && { zIndex: 100 }]}>
+              <View style={[styles.catHeader, isCatMenuOpen && { zIndex: 100 }]}>
+                <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
+                  {cat.imageUrl ? (
+                    <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  ) : (
+                    <Text style={styles.catEmoji}>{cat.icon}</Text>
+                  )}
                 </View>
-              ))}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.catName}>{cat.name}</Text>
+                  <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
+                </View>
+                <View style={[styles.badge, cat.popular && styles.badgePopular]}>
+                  <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
+                    {cat.popular ? 'Popular' : 'Standard'}
+                  </Text>
+                </View>
+                <View style={{ position: 'relative', zIndex: 10 }}>
+                  <TouchableOpacity onPress={() => toggleMenu('category', cat.id)} style={styles.dotsBtn}>
+                    <Text style={styles.dotsIcon}>⋮</Text>
+                  </TouchableOpacity>
+                  {isCatMenuOpen && (
+                    <View style={styles.dropdownMenu}>
+                      <TouchableOpacity 
+                        style={styles.dropdownItem} 
+                        onPress={() => {
+                          setActiveMenuId(null);
+                          setActiveMenuType(null);
+                          navigation.navigate('CreateCategory', { category: cat });
+                        }}
+                      >
+                        <Text style={styles.dropdownText}>✏️ Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
+                        onPress={() => {
+                          setActiveMenuId(null);
+                          setActiveMenuType(null);
+                          confirmDeleteCategory(cat);
+                        }}
+                      >
+                        <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.serviceList}>
+                <Text style={styles.serviceHeader}>Services ({cat.services?.length || 0}):</Text>
+                {cat.services?.map(srv => {
+                  const isSrvMenuOpen = activeMenuId === srv.id && activeMenuType === 'service';
+                  return (
+                    <View key={srv.id} style={[styles.serviceRow, isSrvMenuOpen && { zIndex: 100 }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.serviceName}>• {srv.name}</Text>
+                        {srv.images && srv.images.length > 0 && (
+                          <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, marginLeft: 8 }}>
+                            {srv.images.map((img, idx) => (
+                              <Image key={idx} source={{ uri: img }} style={{ width: 30, height: 30, borderRadius: 4 }} resizeMode="cover" />
+                            ))}
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
+                      <View style={{ position: 'relative', zIndex: 10 }}>
+                        <TouchableOpacity onPress={() => toggleMenu('service', srv.id)} style={styles.dotsServiceBtn}>
+                          <Text style={styles.dotsIconSmall}>⋮</Text>
+                        </TouchableOpacity>
+                        {isSrvMenuOpen && (
+                          <View style={[styles.dropdownMenu, { top: 28 }]}>
+                            <TouchableOpacity 
+                              style={styles.dropdownItem} 
+                              onPress={() => {
+                                setActiveMenuId(null);
+                                  setActiveMenuType(null);
+                                navigation.navigate('CreateService', { service: srv });
+                              }}
+                            >
+                              <Text style={styles.dropdownText}>✏️ Edit</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity 
+                              style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
+                              onPress={() => {
+                                setActiveMenuId(null);
+                                setActiveMenuType(null);
+                                confirmDeleteService(srv);
+                              }}
+                            >
+                              <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
         <View style={{ height: 40 }} />
       </ScrollView>
 
@@ -222,10 +303,38 @@ const styles = StyleSheet.create({
   serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   serviceName: { fontSize: 13, color: COLORS.textPrimary },
   servicePrice: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginRight: 8 },
-  deleteBtn: { padding: 4, marginLeft: 8 },
-  deleteIcon: { fontSize: 18 },
-  deleteServiceBtn: { padding: 4 },
-  deleteIconSmall: { fontSize: 14 },
+  dotsBtn: { paddingHorizontal: 12, paddingVertical: 6, marginLeft: 8 },
+  dotsIcon: { fontSize: 22, fontWeight: '900', color: COLORS.textSecondary },
+  dotsServiceBtn: { paddingHorizontal: 10, paddingVertical: 4 },
+  dotsIconSmall: { fontSize: 16, fontWeight: '900', color: COLORS.textMuted },
+  dropdownMenu: {
+    position: 'absolute',
+    top: 36,
+    right: 0,
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    width: 100,
+    zIndex: 100,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  dropdownItem: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  dropdownText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
   confirmOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center', alignItems: 'center',
