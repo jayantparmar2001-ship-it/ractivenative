@@ -49,7 +49,7 @@ export default function SavedAddressesScreen({ navigation }) {
       landmark: addr.landmark || '',
       label: addr.label || 'home',
       receiverName: addr.receiverName || '',
-      receiverPhone: addr.receiverPhone || '',
+      receiverPhone: (addr.receiverPhone || '').replace(/^\+91\s*/, ''),
     });
     setErrors({});
     setIsEditing(true);
@@ -67,8 +67,8 @@ export default function SavedAddressesScreen({ navigation }) {
     if (!editForm.building.trim()) tempErrors.building = 'Required';
     if (!editForm.receiverName.trim()) tempErrors.receiverName = 'Required';
     
-    // Clean phone number (strip +91 prefix for validation, check if it's 10 digits)
-    const cleanedPhone = editForm.receiverPhone.replace(/^\+91\s*/, '').trim();
+    // Clean phone number (check if it's 10 digits)
+    const cleanedPhone = editForm.receiverPhone.trim();
     if (!cleanedPhone) {
       tempErrors.receiverPhone = 'Required';
     } else if (cleanedPhone.length !== 10 || isNaN(cleanedPhone)) {
@@ -80,10 +80,8 @@ export default function SavedAddressesScreen({ navigation }) {
       return;
     }
 
-    // Append +91 prefix automatically to phone if not already present
-    const finalPhone = editForm.receiverPhone.startsWith('+91') 
-      ? editForm.receiverPhone 
-      : `+91 ${editForm.receiverPhone.trim()}`;
+    // Append +91 prefix automatically to phone for backend database
+    const finalPhone = `+91 ${cleanedPhone}`;
 
     const addressToSave = {
       ...editForm,
@@ -248,7 +246,7 @@ export default function SavedAddressesScreen({ navigation }) {
                     styles.phoneInput,
                     errors.receiverPhone && styles.phoneInputError
                   ]}
-                  value={editForm.receiverPhone.replace(/^\+91\s*/, '')}
+                  value={editForm.receiverPhone}
                   onChangeText={t => setEditForm(prev => ({ ...prev, receiverPhone: t }))}
                   placeholder="Enter 10-digit number"
                   keyboardType="phone-pad"
