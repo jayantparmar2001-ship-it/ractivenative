@@ -12,6 +12,7 @@ export function AppProvider({ children }) {
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [addresses, setAddresses] = useState([]);
+  const [walletBalance, setWalletBalance] = useState(50);
 
   useEffect(() => {
     if (currentUser) {
@@ -111,6 +112,7 @@ export function AppProvider({ children }) {
   useEffect(() => {
     fetchCategories();
     loadStoredUser();
+    loadWalletBalance();
   }, []);
 
   const loadStoredUser = async () => {
@@ -640,6 +642,47 @@ export function AppProvider({ children }) {
     }
   };
 
+  const updateCustomerProfile = async (profileData) => {
+    if (!currentUser) return { success: false, error: 'Not authenticated' };
+    try {
+      const updatedUser = {
+        ...currentUser,
+        name: `${profileData.firstName} ${profileData.lastName}`.trim(),
+        phone: profileData.phone,
+        email: profileData.email,
+      };
+      setCurrentUser(updatedUser);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(updatedUser));
+      return { success: true, user: updatedUser };
+    } catch (e) {
+      console.error("Failed to update profile:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const loadWalletBalance = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('@walletBalance');
+      if (stored) {
+        setWalletBalance(parseFloat(stored));
+      }
+    } catch (e) {
+      console.error("Failed to load wallet balance:", e);
+    }
+  };
+
+  const addToWallet = async (amount) => {
+    try {
+      const newBalance = walletBalance + parseFloat(amount);
+      setWalletBalance(newBalance);
+      await AsyncStorage.setItem('@walletBalance', newBalance.toString());
+      return { success: true, balance: newBalance };
+    } catch (e) {
+      console.error("Failed to add to wallet:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
   const verifyBookingOTP = async (email, otp, latitude = null, longitude = null, name = null) => {
     try {
       const payload = { email, otp };
@@ -687,7 +730,8 @@ export function AppProvider({ children }) {
       categories, isCategoriesLoading, fetchCategories,
       deleteCategory, deleteService,
       addresses, addOrUpdateAddress, deleteAddress,
-      updateProfilePic
+      updateProfilePic, updateCustomerProfile,
+      walletBalance, addToWallet
     }}>
       {children}
     </AppContext.Provider>

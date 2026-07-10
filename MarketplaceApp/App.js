@@ -41,6 +41,11 @@ import HomeScreen from './src/screens/tabs/HomeScreen';
 import BookingsScreen from './src/screens/tabs/BookingsScreen';
 import ProfileScreen from './src/screens/tabs/ProfileScreen';
 import SavedAddressesScreen from './src/screens/tabs/SavedAddressesScreen';
+import GharSevaWalletScreen from './src/screens/tabs/GharSevaWalletScreen';
+import ClaimGiftCardScreen from './src/screens/tabs/ClaimGiftCardScreen';
+import AboutUsScreen from './src/screens/tabs/AboutUsScreen';
+import TermsOfServicesScreen from './src/screens/tabs/TermsOfServicesScreen';
+import PrivacyPolicyScreen from './src/screens/tabs/PrivacyPolicyScreen';
 
 // Booking Flow
 import ServiceOptionsScreen from './src/screens/booking/ServiceOptionsScreen';
@@ -195,6 +200,11 @@ function AppNavigator() {
             <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
+            <Stack.Screen name="GharSevaWallet" component={GharSevaWalletScreen} />
+            <Stack.Screen name="ClaimGiftCard" component={ClaimGiftCardScreen} />
+            <Stack.Screen name="AboutUs" component={AboutUsScreen} />
+            <Stack.Screen name="TermsOfServices" component={TermsOfServicesScreen} />
+            <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
             
             {/* Admin Screens */}
             <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
