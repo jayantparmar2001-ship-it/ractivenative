@@ -6,6 +6,8 @@ import {
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import JobAlertModal from '../../components/JobAlertModal';
+import * as Location from 'expo-location';
+import webSocketService from '../../services/WebSocketService';
 
 export default function ProviderDashboardScreen({ navigation }) {
   const {
@@ -59,6 +61,54 @@ export default function ProviderDashboardScreen({ navigation }) {
     }
     return () => clearInterval(interval);
   }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible]);
+
+  useEffect(() => {
+    let locationSubscription;
+
+    const startTracking = async (activeBookingId) => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Permission to access location was denied');
+        return;
+      }
+
+      webSocketService.connect(() => {
+        console.log("Provider connected to STOMP for location streaming");
+      });
+
+      locationSubscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 3000,
+          distanceInterval: 10,
+        },
+        (location) => {
+          webSocketService.publishLocation(
+            activeBookingId,
+            currentUser.id,
+            location.coords.latitude,
+            location.coords.longitude,
+            location.coords.heading || 0
+          );
+        }
+      );
+    };
+
+    const activeBooking = bookings.find(b => b.status === 'active');
+    if (activeBooking && currentUser) {
+      startTracking(activeBooking.id);
+    } else {
+      if (locationSubscription) {
+        locationSubscription.remove();
+      }
+      webSocketService.disconnect();
+    }
+
+    return () => {
+      if (locationSubscription) locationSubscription.remove();
+      webSocketService.disconnect();
+    };
+  }, [bookings, currentUser]);
 
   const isAcceptingRef = React.useRef(false);
 

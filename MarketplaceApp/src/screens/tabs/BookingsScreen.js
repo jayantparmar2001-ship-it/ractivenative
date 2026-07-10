@@ -13,7 +13,7 @@ const STATUS_CONFIG = {
   cancelled: { label: '❌ Cancelled', bg: '#FFF0F0', color: COLORS.danger },
 };
 
-function BookingCard({ booking, onCancel }) {
+function BookingCard({ booking, onCancel, onTrack }) {
   const sc = STATUS_CONFIG[booking.status] || STATUS_CONFIG.upcoming;
   return (
     <View style={styles.card}>
@@ -48,6 +48,13 @@ function BookingCard({ booking, onCancel }) {
       </View>
 
       {/* Actions */}
+      {booking.status === 'active' && (
+        <TouchableOpacity
+          style={[styles.cancelBtn, { backgroundColor: COLORS.primary, borderColor: COLORS.primary }]}
+          onPress={() => onTrack(booking)}>
+          <Text style={[styles.cancelBtnText, { color: '#fff' }]}>Track: Arriving Soon</Text>
+        </TouchableOpacity>
+      )}
       {(booking.status === 'upcoming' || booking.status === 'active') && (
         <TouchableOpacity
           style={styles.cancelBtn}
@@ -117,7 +124,7 @@ export default function BookingsScreen({ navigation }) {
           </View>
         ) : (
           data.map(b => (
-            <BookingCard key={b.id} booking={b} onCancel={handleCancel} />
+            <BookingCard key={b.id} booking={b} onCancel={handleCancel} onTrack={(booking) => navigation.navigate('TrackingScreen', { bookingId: booking.id })} />
           ))
         )}
         <View style={{ height: SPACING.xl }} />
