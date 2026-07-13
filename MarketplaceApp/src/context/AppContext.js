@@ -557,6 +557,9 @@ export function AppProvider({ children }) {
       notes
     };
 
+    console.log("createBooking received params:", { category, service, scheduledDate, scheduledTime, duration, address, notes });
+    console.log("createBooking generated payload:", payload);
+
     try {
       const response = await fetch(`${API_BASE_URL}/bookings`, {
         method: 'POST',
@@ -564,11 +567,22 @@ export function AppProvider({ children }) {
         body: JSON.stringify(payload),
       });
 
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Booking server error response:", errorText);
+        throw new Error(errorText || `Server returned status ${response.status}`);
+      }
+
       const newBooking = await response.json();
+
+      if (!newBooking || !newBooking.status) {
+        console.error("Invalid booking response:", newBooking);
+        throw new Error("Invalid response: Booking status is missing");
+      }
 
       const enhancedBooking = {
         ...newBooking,
-        status: newBooking.status.toLowerCase(),
+        status: String(newBooking.status).toLowerCase(),
         categoryIcon: category.icon,
         categoryColor: category.color,
         serviceName: service.name,

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, Animated, Easing, Alert, Platform } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, Animated, Easing, Alert, Platform, Modal, TouchableOpacity } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING } from '../../components/theme';
 import { API_BASE_URL } from '../../config/env';
@@ -8,6 +8,9 @@ export default function SearchingProScreen({ route, navigation }) {
   const { bookingId } = route.params;
   const { fetchBookingById } = useApp();
   
+  const [takingLonger, setTakingLonger] = useState(false);
+  const [showTimeoutModal, setShowTimeoutModal] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const pulseAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -43,7 +46,14 @@ export default function SearchingProScreen({ route, navigation }) {
       }
     }, 3000);
 
-    // Timeout after 30 seconds
+    // Set flag that it is taking longer after 30 seconds
+    const longerTimeout = setTimeout(() => {
+      if (!isCancelled) {
+        setTakingLonger(true);
+      }
+    }, 30000);
+
+    // Timeout after 60 seconds
     const timeout = setTimeout(async () => {
       if (isCancelled) return;
       isCancelled = true;
@@ -52,21 +62,16 @@ export default function SearchingProScreen({ route, navigation }) {
         await fetch(`${API_BASE_URL}/bookings/${bookingId}/cancel`, { method: 'PATCH' });
       } catch (err) {} // Ignore error if cancel fails
       
-      if (Platform.OS === 'web') {
-        window.alert("No professional is active right now. Please try scheduling for later.");
-        window.location.href = '/';
-      } else {
-        Alert.alert("Timeout", "No professional is active right now. Please try scheduling for later.");
-        navigation.reset({ index: 0, routes: [{ name: 'MainTabs', params: { screen: 'Home' } }] });
-      }
-    }, 30000);
+      setShowTimeoutModal(true);
+    }, 60000);
 
     return () => {
       isCancelled = true;
       clearInterval(interval);
       clearTimeout(timeout);
+      clearTimeout(longerTimeout);
     };
-  }, [bookingId]);
+  }, [bookingId, retryCount]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -83,8 +88,62 @@ export default function SearchingProScreen({ route, navigation }) {
         </View>
 
         <Text style={styles.title}>Finding a Professional</Text>
-        <Text style={styles.subtitle}>Broadcasting your request to verified pros nearby. Please wait...</Text>
+        {takingLonger ? (
+          <Text style={styles.longerMessage}>It is taking longer than expected to accept. Please wait...</Text>
+        ) : (
+          <Text style={styles.subtitle}>Broadcasting your request to verified pros nearby. Please wait...</Text>
+        )}
       </View>
+
+      {/* No Pros Found custom UI modal popup */}
+      <Modal
+        visible={showTimeoutModal}
+        transparent={true}
+        animationType="fade"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalIconContainer}>
+              <Text style={styles.modalIcon}>⚠️</Text>
+            </View>
+            
+            <Text style={styles.modalTitle}>No Pros Found</Text>
+            <Text style={styles.modalSubtitle}>
+              We couldn't find a professional nearby to accept your request at this moment.
+            </Text>
+            
+            <View style={styles.modalButtons}>
+              <TouchableOpacity 
+                style={[styles.modalButton, styles.cancelButton]} 
+                onPress={() => {
+                  setShowTimeoutModal(false);
+                  if (Platform.OS === 'web') {
+                    window.location.href = '/';
+                  } else {
+                    navigation.reset({ index: 0, routes: [{ name: 'MainTabs', params: { screen: 'Home' } }] });
+                  }
+                }}
+              >
+                <Text style={styles.cancelButtonText}>Cancel Request</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity 
+                style={[styles.modalButton, styles.retryButton]} 
+                onPress={async () => {
+                  setShowTimeoutModal(false);
+                  setTakingLonger(false);
+                  try {
+                    await fetch(`${API_BASE_URL}/bookings/${bookingId}/retry`, { method: 'PATCH' });
+                  } catch (err) {}
+                  setRetryCount(prev => prev + 1);
+                }}
+              >
+                <Text style={styles.retryButtonText}>Retry Search</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -107,4 +166,83 @@ const styles = StyleSheet.create({
   icon: { fontSize: 40 },
   title: { fontSize: 24, fontWeight: '900', color: COLORS.textPrimary, marginBottom: 8, textAlign: 'center' },
   subtitle: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20 },
+  longerMessage: { fontSize: 14, color: COLORS.warning, fontWeight: '700', textAlign: 'center', lineHeight: 20 },
+  
+  // Custom Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '85%',
+    maxWidth: 340,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  modalIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFEAEA',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalIcon: {
+    fontSize: 28,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    width: '100%',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelButton: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  cancelButtonText: {
+    color: COLORS.textSecondary,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  retryButton: {
+    backgroundColor: COLORS.primary,
+  },
+  retryButtonText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 14,
+  },
 });

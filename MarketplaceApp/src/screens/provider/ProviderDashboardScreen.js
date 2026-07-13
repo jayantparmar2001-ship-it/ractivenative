@@ -10,10 +10,11 @@ import * as Location from 'expo-location';
 import webSocketService from '../../services/WebSocketService';
 
 export default function ProviderDashboardScreen({ navigation }) {
-  const {
-    currentUser, bookings, updateProviderStatus, logout,
-    fetchAvailableBookings, acceptBooking, startBooking,
-    completeBooking, updateProviderProfile, categories
+  const { 
+    currentUser, bookings, updateProviderStatus, logout, 
+    fetchAvailableBookings, acceptBooking, startBooking, 
+    completeBooking, updateProviderProfile, categories,
+    fetchBookingById
   } = useApp();
 
   const [isUpdating, setIsUpdating] = useState(false);
@@ -61,6 +62,24 @@ export default function ProviderDashboardScreen({ navigation }) {
     }
     return () => clearInterval(interval);
   }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible]);
+
+  // Auto-dismiss job alert popup if job becomes unavailable (e.g. timeout / cancelled)
+  useEffect(() => {
+    let checkInterval;
+    if (alertModalVisible && incomingJob) {
+      checkInterval = setInterval(async () => {
+        const booking = await fetchBookingById(incomingJob.id);
+        if (!booking || booking.status !== 'SEARCHING') {
+          setAlertModalVisible(false);
+          setIncomingJob(null);
+          Alert.alert("Job Expired", "This job is no longer available.");
+        }
+      }, 3000);
+    }
+    return () => {
+      if (checkInterval) clearInterval(checkInterval);
+    };
+  }, [alertModalVisible, incomingJob, fetchBookingById]);
 
   useEffect(() => {
     let locationSubscription;
