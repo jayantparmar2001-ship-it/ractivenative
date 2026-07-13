@@ -4,6 +4,7 @@ import {
   TextInput, KeyboardAvoidingView, Platform, ScrollView, Modal
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
+import { API_BASE_URL } from '../../config/env';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 
 export default function LoginScreen({ navigation }) {
@@ -55,8 +56,8 @@ export default function LoginScreen({ navigation }) {
     setLoading(false);
     if (result.success) {
       showCustomAlert(
-        "Registration Successful", 
-        "Account created successfully! You can now log in using your email or phone number.", 
+        "Registration Successful",
+        "Account created successfully! You can now log in using your email or phone number.",
         "🎉"
       );
       setIsRegisteringCustomer(false);
@@ -78,8 +79,8 @@ export default function LoginScreen({ navigation }) {
     setLoading(false);
     if (result.success) {
       showCustomAlert(
-        "Request Submitted", 
-        "Registration request submitted! Once approved by admin, you will receive an email with your temporary password and login details.", 
+        "Request Submitted",
+        "Registration request submitted! Once approved by admin, you will receive an email with your temporary password and login details.",
         "✉️"
       );
       setIsRegisteringProvider(false);
@@ -209,8 +210,8 @@ export default function LoginScreen({ navigation }) {
                     <Text style={styles.btnText}>{loading ? 'Submitting…' : 'Register'}</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity 
-                    style={{ marginTop: 12, alignItems: 'center' }} 
+                  <TouchableOpacity
+                    style={{ marginTop: 12, alignItems: 'center' }}
                     onPress={() => {
                       setIsRegisteringProvider(false);
                       setEmail('');
@@ -260,8 +261,8 @@ export default function LoginScreen({ navigation }) {
                     <Text style={styles.btnText}>{loading ? 'Logging in…' : 'Continue →'}</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity 
-                    style={{ marginTop: 12, alignItems: 'center' }} 
+                  <TouchableOpacity
+                    style={{ marginTop: 12, alignItems: 'center' }}
                     onPress={() => {
                       setIsRegisteringProvider(true);
                       setEmail('');
@@ -318,8 +319,8 @@ export default function LoginScreen({ navigation }) {
                   <Text style={styles.btnText}>{loading ? 'Registering…' : 'Sign Up'}</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
-                  style={{ marginTop: 12, alignItems: 'center' }} 
+                <TouchableOpacity
+                  style={{ marginTop: 12, alignItems: 'center' }}
                   onPress={() => {
                     setIsRegisteringCustomer(false);
                     setEmail('');
@@ -353,8 +354,8 @@ export default function LoginScreen({ navigation }) {
                   <Text style={styles.btnText}>{loading ? 'Verifying…' : 'Continue →'}</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity 
-                  style={{ marginTop: 12, alignItems: 'center' }} 
+                <TouchableOpacity
+                  style={{ marginTop: 12, alignItems: 'center' }}
                   onPress={() => {
                     setIsRegisteringCustomer(true);
                     setEmail('');
@@ -392,8 +393,8 @@ export default function LoginScreen({ navigation }) {
             <Text style={styles.confirmEmoji}>{successModalEmoji}</Text>
             <Text style={styles.confirmTitle}>{successModalTitle}</Text>
             <Text style={styles.confirmMsg}>{successModalMsg}</Text>
-            <TouchableOpacity 
-              style={styles.confirmBtnClose} 
+            <TouchableOpacity
+              style={styles.confirmBtnClose}
               onPress={() => setSuccessModalVisible(false)}
             >
               <Text style={styles.confirmBtnTextClose}>OK</Text>
@@ -483,12 +484,12 @@ const styles = StyleSheet.create({
   confirmEmoji: { fontSize: 32, marginBottom: SPACING.sm },
   confirmTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 8, textAlign: 'center' },
   confirmMsg: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
-  confirmBtnClose: { 
+  confirmBtnClose: {
     width: '100%',
-    paddingVertical: 12, 
-    borderRadius: RADIUS.md, 
-    alignItems: 'center', 
-    justifyContent: 'center', 
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.primary,
   },
   confirmBtnTextClose: { color: '#fff', fontWeight: '700', fontSize: 14 },

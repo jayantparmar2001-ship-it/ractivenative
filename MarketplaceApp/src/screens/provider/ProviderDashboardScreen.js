@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  View, Text, StyleSheet, SafeAreaView, FlatList, Switch, 
-  TouchableOpacity, Platform, ScrollView, TextInput, Alert, Modal 
+import {
+  View, Text, StyleSheet, SafeAreaView, FlatList, Switch,
+  TouchableOpacity, Platform, ScrollView, TextInput, Alert, Modal
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS } from '../../components/theme';
 import JobAlertModal from '../../components/JobAlertModal';
+import * as Location from 'expo-location';
+import webSocketService from '../../services/WebSocketService';
 
 export default function ProviderDashboardScreen({ navigation }) {
-  const { 
-    currentUser, bookings, updateProviderStatus, logout, 
-    fetchAvailableBookings, acceptBooking, startBooking, 
-    completeBooking, updateProviderProfile, categories 
+  const {
+    currentUser, bookings, updateProviderStatus, logout,
+    fetchAvailableBookings, acceptBooking, startBooking,
+    completeBooking, updateProviderProfile, categories
   } = useApp();
 
   const [isUpdating, setIsUpdating] = useState(false);
@@ -59,6 +61,54 @@ export default function ProviderDashboardScreen({ navigation }) {
     }
     return () => clearInterval(interval);
   }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible]);
+
+  useEffect(() => {
+    let locationSubscription;
+
+    const startTracking = async (activeBookingId) => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Permission to access location was denied');
+        return;
+      }
+
+      webSocketService.connect(() => {
+        console.log("Provider connected to STOMP for location streaming");
+      });
+
+      locationSubscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 3000,
+          distanceInterval: 10,
+        },
+        (location) => {
+          webSocketService.publishLocation(
+            activeBookingId,
+            currentUser.id,
+            location.coords.latitude,
+            location.coords.longitude,
+            location.coords.heading || 0
+          );
+        }
+      );
+    };
+
+    const activeBooking = bookings.find(b => b.status === 'active');
+    if (activeBooking && currentUser) {
+      startTracking(activeBooking.id);
+    } else {
+      if (locationSubscription) {
+        locationSubscription.remove();
+      }
+      webSocketService.disconnect();
+    }
+
+    return () => {
+      if (locationSubscription) locationSubscription.remove();
+      webSocketService.disconnect();
+    };
+  }, [bookings, currentUser]);
 
   const isAcceptingRef = React.useRef(false);
 
@@ -120,8 +170,8 @@ export default function ProviderDashboardScreen({ navigation }) {
       "Are you sure you want to mark this job as completed?",
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Complete", 
+        {
+          text: "Complete",
           onPress: async () => {
             const result = await completeBooking(jobId, currentUser.id);
             if (result.success) {
@@ -192,7 +242,7 @@ export default function ProviderDashboardScreen({ navigation }) {
         <Text style={styles.address}>📍 {item.address}</Text>
         <Text style={styles.price}>Price: ₹{item.price}</Text>
         {item.notes ? <Text style={styles.notes}>📝 Notes: {item.notes}</Text> : null}
-        
+
         {/* Render contextual action buttons based on job status */}
         {item.status === 'active' && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => handleOpenOtpModal(item.id)}>
@@ -224,7 +274,7 @@ export default function ProviderDashboardScreen({ navigation }) {
       <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
         {/* Availability Toggle */}
         <View style={[
-          styles.statusSection, 
+          styles.statusSection,
           currentUser?.isAvailable ? styles.statusOnline : styles.statusOffline
         ]}>
           <View style={{ flex: 1, paddingRight: 10 }}>
@@ -246,8 +296,8 @@ export default function ProviderDashboardScreen({ navigation }) {
 
         {/* Custom Segmented Tabs */}
         <View style={styles.tabContainer}>
-          <TouchableOpacity 
-            style={[styles.tabButton, activeTab === 'jobs' && styles.tabButtonActive]} 
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'jobs' && styles.tabButtonActive]}
             onPress={() => setActiveTab('jobs')}
           >
             <Text style={[styles.tabButtonText, activeTab === 'jobs' && styles.tabButtonTextActive]}>
@@ -255,8 +305,8 @@ export default function ProviderDashboardScreen({ navigation }) {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.tabButton, activeTab === 'profile' && styles.tabButtonActive]} 
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'profile' && styles.tabButtonActive]}
             onPress={() => setActiveTab('profile')}
           >
             <Text style={[styles.tabButtonText, activeTab === 'profile' && styles.tabButtonTextActive]}>
@@ -264,8 +314,8 @@ export default function ProviderDashboardScreen({ navigation }) {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.tabButton, activeTab === 'history' && styles.tabButtonActive]} 
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'history' && styles.tabButtonActive]}
             onPress={() => setActiveTab('history')}
           >
             <Text style={[styles.tabButtonText, activeTab === 'history' && styles.tabButtonTextActive]}>
@@ -317,7 +367,7 @@ export default function ProviderDashboardScreen({ navigation }) {
           {activeTab === 'profile' && (
             <View style={styles.profileContainer}>
               <Text style={styles.sectionTitle}>Edit Profile details</Text>
-              
+
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Name</Text>
                 <TextInput
@@ -355,7 +405,7 @@ export default function ProviderDashboardScreen({ navigation }) {
 
               <Text style={[styles.sectionTitle, { marginTop: SPACING.lg }]}>My Service Skills</Text>
               <Text style={styles.skillsDesc}>Select services you are qualified to provide:</Text>
-              
+
               <View style={styles.skillsWrapper}>
                 {categories && categories.map(cat => {
                   const isSelected = selectedSkills.includes(cat.id);
@@ -382,7 +432,7 @@ export default function ProviderDashboardScreen({ navigation }) {
       </ScrollView>
 
       {/* Accept Alert Dialog Modal */}
-      <JobAlertModal 
+      <JobAlertModal
         visible={alertModalVisible}
         booking={incomingJob}
         onAccept={handleAcceptJob}
@@ -450,11 +500,11 @@ const styles = StyleSheet.create({
   statusTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
   statusSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
 
-  tabContainer: { 
-    flexDirection: 'row', 
-    backgroundColor: COLORS.bgSoft || '#f8f9fa', 
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.bgSoft || '#f8f9fa',
     marginHorizontal: SPACING.lg,
-    padding: 4, 
+    padding: 4,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border
@@ -476,15 +526,15 @@ const styles = StyleSheet.create({
   serviceName: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.sm },
   statusText: { fontSize: 11, fontWeight: '800' },
-  
+
   date: { fontSize: 14, color: COLORS.textPrimary, fontWeight: '500', marginBottom: 6 },
   address: { fontSize: 14, color: COLORS.textSecondary, marginBottom: 6 },
   price: { fontSize: 15, fontWeight: '800', color: COLORS.primary, marginBottom: 8 },
   notes: { fontSize: 13, color: COLORS.textMuted, backgroundColor: '#f8f9fa', padding: 8, borderRadius: RADIUS.sm, fontStyle: 'italic' },
-  
-  actionBtn: { 
-    backgroundColor: COLORS.primary, borderRadius: RADIUS.md, 
-    padding: 12, alignItems: 'center', marginTop: SPACING.md 
+
+  actionBtn: {
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.md,
+    padding: 12, alignItems: 'center', marginTop: SPACING.md
   },
   actionBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
@@ -492,7 +542,7 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 50, marginBottom: 12 },
   emptyText: { fontSize: 15, color: COLORS.textSecondary, fontWeight: '600' },
 
-  profileContainer: { 
+  profileContainer: {
     backgroundColor: '#fff', padding: SPACING.lg, borderRadius: RADIUS.lg,
     borderWidth: 1, borderColor: COLORS.border
   },
@@ -516,8 +566,8 @@ const styles = StyleSheet.create({
   skillChipText: { fontSize: 13, fontWeight: '500', color: COLORS.textSecondary },
   skillChipTextActive: { color: COLORS.primary, fontWeight: '700' },
   
-  saveBtn: { 
-    backgroundColor: COLORS.primary, borderRadius: RADIUS.md, 
+  saveBtn: {
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.md,
     padding: 14, alignItems: 'center', marginTop: SPACING.xs
   },
   saveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },

@@ -66,6 +66,9 @@ import CreateServiceScreen from './src/screens/admin/CreateServiceScreen';
 // Provider
 import ProviderDashboardScreen from './src/screens/provider/ProviderDashboardScreen';
 
+// Tracking
+import TrackingScreen from './src/screens/tracking/TrackingScreen';
+
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
@@ -199,6 +202,7 @@ function AppNavigator() {
             <Stack.Screen name="BookingConfirmed" component={BookingConfirmedScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
             <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="TrackingScreen" component={TrackingScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
             <Stack.Screen name="GharSevaWallet" component={GharSevaWalletScreen} />
             <Stack.Screen name="ClaimGiftCard" component={ClaimGiftCardScreen} />

@@ -21,10 +21,10 @@ function Avatar({ name, color, size = 96 }) {
 }
 
 export default function ProfileScreen() {
-  const { currentUser, logout, getMyServices, getMyOrders } = useApp();
+  const { currentUser, logout, getUpcomingBookings } = useApp();
 
-  const myServices = getMyServices();
-  const myOrders = getMyOrders();
+  const myServices = [];
+  const myOrders = getUpcomingBookings ? getUpcomingBookings() : [];
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
