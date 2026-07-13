@@ -17,6 +17,20 @@ export default function ProviderDashboardScreen({ navigation }) {
     fetchBookingById
   } = useApp();
 
+  const [notificationModalVisible, setNotificationModalVisible] = useState(false);
+  const [notificationTitle, setNotificationTitle] = useState('');
+  const [notificationMessage, setNotificationMessage] = useState('');
+
+  const showAlert = (title, message) => {
+    if (Platform.OS === 'web') {
+      setNotificationTitle(title);
+      setNotificationMessage(message);
+      setNotificationModalVisible(true);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const [isUpdating, setIsUpdating] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
   const [incomingJob, setIncomingJob] = useState(null);
@@ -72,7 +86,7 @@ export default function ProviderDashboardScreen({ navigation }) {
         if (!booking || booking.status !== 'SEARCHING') {
           setAlertModalVisible(false);
           setIncomingJob(null);
-          Alert.alert("Job Expired", "This job is no longer available.");
+          showAlert("Job Expired", "This job is no longer available.");
         }
       }, 3000);
     }
@@ -139,9 +153,9 @@ export default function ProviderDashboardScreen({ navigation }) {
     
     const result = await acceptBooking(incomingJob.id, currentUser.id);
     if (result.success) {
-      Alert.alert("Job Accepted", "New job accepted! Verify user details in Assigned Jobs.");
+      showAlert("Job Accepted", "New job accepted! Verify user details in Assigned Jobs.");
     } else {
-      Alert.alert("Error", result.error);
+      showAlert("Error", result.error);
     }
     setIncomingJob(null);
     setIsAccepting(false);
@@ -159,7 +173,7 @@ export default function ProviderDashboardScreen({ navigation }) {
     const result = await updateProviderStatus(currentUser.id, newStatus);
     setIsUpdating(false);
     if (!result.success) {
-      Alert.alert("Error", result.error);
+      showAlert("Error", result.error);
     }
   };
 
@@ -171,42 +185,54 @@ export default function ProviderDashboardScreen({ navigation }) {
 
   const handleStartJob = async () => {
     if (startOtpCode.trim().length !== 4) {
-      Alert.alert("Invalid Code", "Please enter the 4-digit code from the customer.");
+      showAlert("Invalid Code", "Please enter the 4-digit code from the customer.");
       return;
     }
     setOtpModalVisible(false);
     const result = await startBooking(otpJobId, currentUser.id, startOtpCode.trim());
     if (result.success) {
-      Alert.alert("Success", "Job started successfully!");
+      showAlert("Success", "Job started successfully!");
     } else {
-      Alert.alert("Error", result.error);
+      showAlert("Error", result.error);
     }
   };
 
   const handleCompleteJob = async (jobId) => {
-    Alert.alert(
-      "Complete Job",
-      "Are you sure you want to mark this job as completed?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Complete",
-          onPress: async () => {
-            const result = await completeBooking(jobId, currentUser.id);
-            if (result.success) {
-              Alert.alert("Success", "Job completed successfully!");
-            } else {
-              Alert.alert("Error", result.error);
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm("Are you sure you want to mark this job as completed?");
+      if (confirmed) {
+        const result = await completeBooking(jobId, currentUser.id);
+        if (result.success) {
+          showAlert("Success", "Job completed successfully!");
+        } else {
+          showAlert("Error", result.error);
+        }
+      }
+    } else {
+      Alert.alert(
+        "Complete Job",
+        "Are you sure you want to mark this job as completed?",
+        [
+          { text: "Cancel", style: "cancel" },
+          { 
+            text: "Complete", 
+            onPress: async () => {
+              const result = await completeBooking(jobId, currentUser.id);
+              if (result.success) {
+                showAlert("Success", "Job completed successfully!");
+              } else {
+                showAlert("Error", result.error);
+              }
             }
           }
-        }
-      ]
-    );
+        ]
+      );
+    }
   };
 
   const handleSaveProfile = async () => {
     if (!editName.trim() || !editPhone.trim()) {
-      Alert.alert("Error", "Name and phone number are required.");
+      showAlert("Error", "Name and phone number are required.");
       return;
     }
     const profilePayload = {
@@ -219,10 +245,10 @@ export default function ProviderDashboardScreen({ navigation }) {
     }
     const result = await updateProviderProfile(currentUser.id, profilePayload);
     if (result.success) {
-      Alert.alert("Success", "Profile updated successfully!");
+      showAlert("Success", "Profile updated successfully!");
       setEditPassword('');
     } else {
-      Alert.alert("Error", result.error);
+      showAlert("Error", result.error);
     }
   };
 
@@ -493,6 +519,27 @@ export default function ProviderDashboardScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+
+      {/* Custom Web Notification Modal */}
+      <Modal
+        visible={notificationModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setNotificationModalVisible(false)}
+      >
+        <View style={styles.notificationOverlay}>
+          <View style={styles.notificationContent}>
+            <Text style={styles.notificationTitle}>{notificationTitle}</Text>
+            <Text style={styles.notificationMessage}>{notificationMessage}</Text>
+            <TouchableOpacity 
+              style={styles.notificationBtn} 
+              onPress={() => setNotificationModalVisible(false)}
+            >
+              <Text style={styles.notificationBtnText}>OK</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -607,5 +654,53 @@ const styles = StyleSheet.create({
   modalBtnCancel: { backgroundColor: '#f1f3f5' },
   modalBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700' },
   modalBtnSubmit: { backgroundColor: COLORS.primary },
-  modalBtnTextSubmit: { color: '#fff', fontWeight: '700' }
+  modalBtnTextSubmit: { color: '#fff', fontWeight: '700' },
+
+  notificationOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  notificationContent: {
+    width: '80%',
+    maxWidth: 320,
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  notificationTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  notificationMessage: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  notificationBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    width: '100%',
+  },
+  notificationBtnText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  }
 });
