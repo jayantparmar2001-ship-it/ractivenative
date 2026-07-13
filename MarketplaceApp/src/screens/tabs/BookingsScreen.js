@@ -47,6 +47,14 @@ function BookingCard({ booking, onCancel, onTrack }) {
         <Text style={styles.price}>₹{booking.price}</Text>
       </View>
 
+      {/* Start OTP Display */}
+      {booking.startOtp && (booking.status === 'active' || booking.status === 'upcoming') && (
+        <View style={{ backgroundColor: COLORS.bgSoft, padding: SPACING.sm, borderRadius: RADIUS.md, marginTop: SPACING.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border }}>
+          <Text style={{ fontSize: 13, color: COLORS.textSecondary, fontWeight: '600' }}>Provide this OTP to start job:</Text>
+          <Text style={{ fontSize: 18, fontWeight: '900', color: COLORS.primary, letterSpacing: 2 }}>{booking.startOtp}</Text>
+        </View>
+      )}
+
       {/* Actions */}
       {booking.status === 'active' && (
         <TouchableOpacity

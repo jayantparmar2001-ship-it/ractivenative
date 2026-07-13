@@ -43,6 +43,13 @@ export default function BookingBottomSheet({ booking, eta, distance, onCancel, o
         {eta ? <Text style={styles.etaText}>{eta} min • {distance} km away</Text> : <Text style={styles.etaText}>Calculating...</Text>}
       </View>
 
+      {booking?.startOtp && (
+        <View style={styles.otpCard}>
+          <Text style={styles.otpLabel}>Start OTP:</Text>
+          <Text style={styles.otpValue}>{booking.startOtp}</Text>
+        </View>
+      )}
+
       <View style={styles.proRow}>
         <View style={[styles.proAvatar, { backgroundColor: booking?.pro?.color || COLORS.primary }]}>
           <Text style={styles.proAvatarText}>
@@ -111,6 +118,28 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 4,
     fontWeight: '600',
+  },
+  otpCard: {
+    backgroundColor: '#EEF0FF',
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.primary + '30',
+  },
+  otpLabel: {
+    fontSize: 14,
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  otpValue: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: COLORS.primary,
+    letterSpacing: 2,
   },
   proRow: {
     flexDirection: 'row',
