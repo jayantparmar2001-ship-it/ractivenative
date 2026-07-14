@@ -13,6 +13,7 @@ export function AppProvider({ children }) {
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [addresses, setAddresses] = useState([]);
   const [walletBalance, setWalletBalance] = useState(50);
+  const [offers, setOffers] = useState([]);
 
   useEffect(() => {
     if (currentUser) {
@@ -114,6 +115,7 @@ export function AppProvider({ children }) {
       const loadedCats = await fetchCategories();
       await loadStoredUser(loadedCats);
       await loadWalletBalance();
+      await fetchOffers();
     };
     init();
   }, []);
@@ -124,6 +126,18 @@ export function AppProvider({ children }) {
       if (storedUser) {
         const user = JSON.parse(storedUser);
         setCurrentUser(user);
+        
+        try {
+          const response = await fetch(`${API_BASE_URL}/auth/user/${user.id}`);
+          if (response.ok) {
+            const freshUser = await response.json();
+            setCurrentUser(freshUser);
+            await AsyncStorage.setItem('@currentUser', JSON.stringify(freshUser));
+          }
+        } catch (e) {
+          console.error("Failed to refresh user profile from backend:", e);
+        }
+
         if (user.isAvailable !== undefined) {
           fetchProviderBookings(user.id, loadedCats);
         } else {
@@ -135,6 +149,54 @@ export function AppProvider({ children }) {
     } finally {
       setIsAuthLoading(false);
     }
+  };
+
+  const fetchOffers = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers`);
+      if (response.ok) {
+        const data = await response.json();
+        setOffers(data);
+        return data;
+      }
+    } catch (error) {
+      console.error("Failed to fetch offers:", error);
+    }
+    return [];
+  };
+
+  const addOffer = async (text) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (response.ok) {
+        await fetchOffers();
+        return { success: true };
+      }
+    } catch (error) {
+      console.error("Failed to add offer:", error);
+      return { success: false, error: error.message };
+    }
+    return { success: false, error: "Failed to add offer" };
+  };
+
+  const deleteOffer = async (id) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers/${id}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        await fetchOffers();
+        return { success: true };
+      }
+    } catch (error) {
+      console.error("Failed to delete offer:", error);
+      return { success: false, error: error.message };
+    }
+    return { success: false, error: "Failed to delete offer" };
   };
 
   const fetchCategories = async () => {
@@ -798,7 +860,8 @@ export function AppProvider({ children }) {
       deleteCategory, deleteService,
       addresses, addOrUpdateAddress, deleteAddress,
       updateProfilePic, updateCustomerProfile,
-      walletBalance, addToWallet
+      walletBalance, addToWallet,
+      offers, addOffer, deleteOffer
     }}>
       {children}
     </AppContext.Provider>

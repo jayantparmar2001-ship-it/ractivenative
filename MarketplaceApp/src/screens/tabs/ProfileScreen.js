@@ -312,6 +312,7 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.sectionTitle}>Preferences & Legals</Text>
           <View style={styles.menuCard}>
             {[
+              ...(currentUser?.isAdmin === true || currentUser?.admin === true ? [{ label: 'Admin Dashboard', icon: '⚙️', action: () => navigation.navigate('AdminDashboard') }] : []),
               { label: 'About Us', icon: 'ℹ️', action: () => navigation.navigate('AboutUs') },
               { label: 'Terms of Services', icon: '📄', action: () => navigation.navigate('TermsOfServices') },
               { label: 'Privacy Policy', icon: '🔒', action: () => navigation.navigate('PrivacyPolicy') },

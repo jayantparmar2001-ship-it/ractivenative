@@ -210,7 +210,7 @@ export default function BookingConfirmedScreen({ route, navigation }) {
                   <Text style={styles.proLabel}>Your Pro</Text>
                   <Text style={styles.proName}>{booking.pro.name}</Text>
                   <View style={styles.proRating}>
-                    <Text style={styles.ratingText}>⭐ {booking.pro.rating}</Text>
+                    <Text style={styles.ratingText}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '—'}</Text>
                     <View style={styles.verifiedBadge}>
                       <Text style={styles.verifiedText}>✅ Verified</Text>
                     </View>

@@ -50,7 +50,7 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.proName}>{booking.pro.name}</Text>
-            <Text style={styles.proRating}>⭐ {booking.pro.rating} · Verified Pro</Text>
+            <Text style={styles.proRating}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '—'} · Verified Pro</Text>
           </View>
           <Text style={styles.price}>₹{booking.price}</Text>
         </View>

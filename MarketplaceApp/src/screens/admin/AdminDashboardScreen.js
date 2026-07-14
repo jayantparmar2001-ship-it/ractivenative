@@ -1,13 +1,13 @@
 import React, { useState, useRef } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert, Image, Platform, Modal
+  TouchableOpacity, Alert, Image, Platform, Modal, TextInput
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 
 export default function AdminDashboardScreen({ route, navigation }) {
-  const { categories, deleteCategory, deleteService, fetchPendingProviders, approveProvider, rejectProvider } = useApp();
+  const { categories, deleteCategory, deleteService, fetchPendingProviders, approveProvider, rejectProvider, offers, addOffer, deleteOffer } = useApp();
 
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -15,8 +15,9 @@ export default function AdminDashboardScreen({ route, navigation }) {
   const [activeMenuType, setActiveMenuType] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
+  const [newOfferText, setNewOfferText] = useState('');
 
-  const [activeTab, setActiveTab] = useState('categories'); // 'categories' or 'providers'
+  const [activeTab, setActiveTab] = useState('categories'); // 'categories', 'providers', 'offers'
   const [pendingProviders, setPendingProviders] = useState([]);
   const [loadingProviders, setLoadingProviders] = useState(false);
 
@@ -120,13 +121,19 @@ export default function AdminDashboardScreen({ route, navigation }) {
             style={[styles.tabBtn, activeTab === 'categories' && styles.tabBtnActive]}
             onPress={() => setActiveTab('categories')}
           >
-            <Text style={[styles.tabText, activeTab === 'categories' && styles.tabTextActive]}>Categories & Services</Text>
+            <Text style={[styles.tabText, activeTab === 'categories' && styles.tabTextActive]}>Categories</Text>
           </TouchableOpacity>
           <TouchableOpacity 
             style={[styles.tabBtn, activeTab === 'providers' && styles.tabBtnActive]}
             onPress={() => setActiveTab('providers')}
           >
-            <Text style={[styles.tabText, activeTab === 'providers' && styles.tabTextActive]}>Pending Providers</Text>
+            <Text style={[styles.tabText, activeTab === 'providers' && styles.tabTextActive]}>Providers</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.tabBtn, activeTab === 'offers' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('offers')}
+          >
+            <Text style={[styles.tabText, activeTab === 'offers' && styles.tabTextActive]}>Offer Ticker</Text>
           </TouchableOpacity>
         </View>
 
@@ -194,6 +201,72 @@ export default function AdminDashboardScreen({ route, navigation }) {
                       <Text style={[styles.proBtnText, { color: COLORS.danger }]}>Reject</Text>
                     </TouchableOpacity>
                   </View>
+                </View>
+              ))
+            )}
+          </View>
+        ) : activeTab === 'offers' ? (
+          <View style={{ marginTop: SPACING.sm }}>
+            <Text style={styles.sectionTitle}>Manage Offer Ticker</Text>
+            
+            <View style={styles.offerInputCard}>
+              <TextInput
+                style={styles.offerInput}
+                placeholder="Enter new scrolling offer line (e.g. 🔥 Flat 50% Off)"
+                placeholderTextColor={COLORS.textMuted}
+                value={newOfferText}
+                onChangeText={setNewOfferText}
+              />
+              <TouchableOpacity
+                style={styles.offerAddBtn}
+                onPress={async () => {
+                  if (!newOfferText.trim()) return;
+                  const res = await addOffer(newOfferText.trim());
+                  if (res.success) {
+                    setNewOfferText('');
+                  } else {
+                    Alert.alert("Error", res.error || "Failed to add offer");
+                  }
+                }}
+              >
+                <Text style={styles.offerAddBtnText}>Add Line</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.sectionTitle, { marginTop: SPACING.lg }]}>Active Offers ({offers?.length || 0})</Text>
+            {(!offers || offers.length === 0) ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyEmoji}>📭</Text>
+                <Text style={styles.emptyText}>No offer lines active. Marquee will be hidden.</Text>
+              </View>
+            ) : (
+              offers.map((off) => (
+                <View key={off.id} style={styles.offerLineCard}>
+                  <Text style={styles.offerLineText}>{off.text}</Text>
+                  <TouchableOpacity
+                    style={styles.offerDeleteBtn}
+                    onPress={async () => {
+                      Alert.alert(
+                        "Delete Offer Line",
+                        "Are you sure you want to delete this promotional line?",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: "Delete",
+                            style: "destructive",
+                            onPress: async () => {
+                              const res = await deleteOffer(off.id);
+                              if (!res.success) {
+                                Alert.alert("Error", res.error);
+                              }
+                            }
+                          }
+                        ]
+                      );
+                    }}
+                  >
+                    <Text style={styles.offerDeleteText}>🗑️</Text>
+                  </TouchableOpacity>
                 </View>
               ))
             )}
@@ -575,5 +648,65 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#fff',
+  },
+  offerInputCard: {
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  offerInput: {
+    backgroundColor: COLORS.bgSoft,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.sm,
+  },
+  offerAddBtn: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offerAddBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  offerLineCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  offerLineText: {
+    flex: 1,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+  },
+  offerDeleteBtn: {
+    padding: 6,
+    marginLeft: 12,
+  },
+  offerDeleteText: {
+    fontSize: 16,
   },
 });
