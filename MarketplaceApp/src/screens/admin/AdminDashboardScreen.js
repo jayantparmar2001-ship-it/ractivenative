@@ -66,6 +66,11 @@ export default function AdminDashboardScreen({ route, navigation }) {
     setDeleteConfirmVisible(true);
   };
 
+  const confirmDeleteOffer = (off) => {
+    setDeleteTarget({ type: 'offer', data: off });
+    setDeleteConfirmVisible(true);
+  };
+
   const toggleMenu = (type, id) => {
     if (activeMenuId === id && activeMenuType === type) {
       setActiveMenuId(null);
@@ -245,25 +250,7 @@ export default function AdminDashboardScreen({ route, navigation }) {
                   <Text style={styles.offerLineText}>{off.text}</Text>
                   <TouchableOpacity
                     style={styles.offerDeleteBtn}
-                    onPress={async () => {
-                      Alert.alert(
-                        "Delete Offer Line",
-                        "Are you sure you want to delete this promotional line?",
-                        [
-                          { text: "Cancel", style: "cancel" },
-                          {
-                            text: "Delete",
-                            style: "destructive",
-                            onPress: async () => {
-                              const res = await deleteOffer(off.id);
-                              if (!res.success) {
-                                Alert.alert("Error", res.error);
-                              }
-                            }
-                          }
-                        ]
-                      );
-                    }}
+                    onPress={() => confirmDeleteOffer(off)}
                   >
                     <Text style={styles.offerDeleteText}>🗑️</Text>
                   </TouchableOpacity>
@@ -396,6 +383,8 @@ export default function AdminDashboardScreen({ route, navigation }) {
             <Text style={styles.confirmMsg}>
               {deleteTarget?.type === 'category'
                 ? `Are you sure you want to delete category "${deleteTarget?.data?.name}"? This will also delete all its service items.`
+                : deleteTarget?.type === 'offer'
+                ? `Are you sure you want to delete this promotional offer line?`
                 : `Are you sure you want to delete service "${deleteTarget?.data?.name}"?`}
             </Text>
             
@@ -416,6 +405,11 @@ export default function AdminDashboardScreen({ route, navigation }) {
                     const res = await deleteCategory(target.data.id);
                     if (!res.success) {
                       Alert.alert("Error", "Could not delete category");
+                    }
+                  } else if (target.type === 'offer') {
+                    const res = await deleteOffer(target.data.id);
+                    if (!res.success) {
+                      Alert.alert("Error", res.error || "Could not delete offer");
                     }
                   } else {
                     const res = await deleteService(target.data.id);
