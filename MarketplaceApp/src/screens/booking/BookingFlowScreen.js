@@ -293,7 +293,7 @@ export default function BookingFlowScreen({ route, navigation }) {
           onPress={step < STEPS.length - 1 ? handleNext : handleConfirmClick}
           disabled={loading}>
           <Text style={styles.footerBtnText}>
-            {loading ? 'Processing…' : step < STEPS.length - 1 ? 'Next →' : 'Proceed to Pay'}
+            {loading ? 'Processing…' : step < STEPS.length - 1 ? 'Next →' : 'Find Jobs'}
           </Text>
         </TouchableOpacity>
       </View>

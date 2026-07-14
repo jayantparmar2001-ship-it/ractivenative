@@ -14,8 +14,14 @@ export default function ProviderDashboardScreen({ navigation }) {
     currentUser, bookings, updateProviderStatus, logout, 
     fetchAvailableBookings, acceptBooking, startBooking, 
     completeBooking, updateProviderProfile, categories,
-    fetchBookingById
+    fetchBookingById, fetchProviderBookings
   } = useApp();
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      fetchProviderBookings(currentUser.id);
+    }
+  }, [currentUser?.id]);
 
   const [notificationModalVisible, setNotificationModalVisible] = useState(false);
   const [notificationTitle, setNotificationTitle] = useState('');

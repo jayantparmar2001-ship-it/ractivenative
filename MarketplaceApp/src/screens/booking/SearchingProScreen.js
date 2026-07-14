@@ -41,8 +41,8 @@ export default function SearchingProScreen({ route, navigation }) {
       if (booking && booking.status !== 'SEARCHING') {
         isCancelled = true;
         clearInterval(interval);
-        // The booking was accepted! Navigate to Payment screen (using the same price)
-        navigation.replace('PaymentScreen', { bookingId: booking.id });
+        // The booking was accepted! Navigate to Booking Confirmed screen
+        navigation.replace('BookingConfirmed', { bookingId: booking.id });
       }
     }, 3000);
 

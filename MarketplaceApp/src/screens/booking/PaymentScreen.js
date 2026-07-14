@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, ActivityIndicator, Platform, Alert, TextInput, KeyboardAvoidingView
+  TouchableOpacity, ActivityIndicator, Platform, Alert, TextInput, KeyboardAvoidingView, Image
 } from 'react-native';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 import { useApp } from '../../context/AppContext';
@@ -14,8 +14,12 @@ export default function PaymentScreen({ route, navigation }) {
   const [processing, setProcessing] = useState(false);
   const { fetchBookingById, addToWallet } = useApp();
 
-  // Payment Method Selection
+  // Payment States
   const [selectedMethod, setSelectedMethod] = useState('card'); // 'card', 'upi', 'netbanking'
+  const [selectedUpiApp, setSelectedUpiApp] = useState(null);
+  const [upiId, setUpiId] = useState('');
+  const [selectedBank, setSelectedBank] = useState(null);
+  const [searchBankQuery, setSearchBankQuery] = useState('');
 
   // Card Form State
   const [cardName, setCardName] = useState('');
@@ -27,7 +31,7 @@ export default function PaymentScreen({ route, navigation }) {
   const isWallet = type === 'wallet';
   const amountToPay = isWallet ? parseFloat(amount) : (booking?.price || 0);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isWallet && !booking && bookingId) {
       fetchBookingById(bookingId).then(data => {
         if (data) setBooking(data);
@@ -66,8 +70,15 @@ export default function PaymentScreen({ route, navigation }) {
     setErrors(prev => ({ ...prev, cvv: '' }));
   };
 
+  const getCardType = () => {
+    const cleanNum = cardNumber.replace(/\s/g, '');
+    if (cleanNum.startsWith('4')) return 'VISA';
+    if (cleanNum.startsWith('5')) return 'MASTERCARD';
+    return 'CREDIT';
+  };
+
   const handlePay = async () => {
-    // 1. Card Validation
+    // 1. Validation
     if (selectedMethod === 'card') {
       const newErrors = {};
       if (!cardName.trim()) newErrors.cardName = 'Cardholder name is required';
@@ -88,90 +99,45 @@ export default function PaymentScreen({ route, navigation }) {
         setErrors(newErrors);
         return;
       }
+    } else if (selectedMethod === 'upi') {
+      if (!selectedUpiApp && !upiId.trim()) {
+        if (Platform.OS === 'web') {
+          alert("Please select a UPI App or enter a UPI ID.");
+        } else {
+          Alert.alert("Selection Required", "Please select a UPI App or enter a UPI ID.");
+        }
+        return;
+      }
+    } else if (selectedMethod === 'netbanking') {
+      if (!selectedBank) {
+        if (Platform.OS === 'web') {
+          alert("Please select your bank.");
+        } else {
+          Alert.alert("Selection Required", "Please select your bank.");
+        }
+        return;
+      }
     }
 
-    if (Platform.OS !== 'web') {
-      Alert.alert("Razorpay payment is currently only supported on Web in this preview.");
-      // Fallback for native testing
-      setProcessing(true);
-      setTimeout(async () => {
-        setProcessing(false);
+    setProcessing(true);
+    setTimeout(async () => {
+      setProcessing(false);
+      try {
         if (isWallet) {
           await addToWallet(amountToPay);
-          Alert.alert("Success", `₹${amountToPay} added to your wallet successfully!`);
+          if (Platform.OS === 'web') {
+            alert(`₹${amountToPay} added to your wallet successfully!`);
+          } else {
+            Alert.alert("Success", `₹${amountToPay} added to your wallet successfully!`);
+          }
           navigation.navigate('GharSevaWallet');
         } else if (booking) {
           navigation.replace('BookingConfirmed', { bookingId: booking.id });
         }
-      }, 2000);
-      return;
-    }
-
-    setProcessing(true);
-    try {
-      // 1. Create order on backend
-      const response = await fetch(`${API_BASE_URL}/payments/create-order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amountToPay })
-      });
-      
-      const orderData = await response.json();
-      if (!response.ok || !orderData.id) throw new Error("Failed to create order");
-
-      // 2. Load Razorpay script dynamically
-      const loadScript = () => new Promise((resolve) => {
-        if (window.Razorpay) return resolve(true);
-        const script = document.createElement("script");
-        script.src = "https://checkout.razorpay.com/v1/checkout.js";
-        script.onload = () => resolve(true);
-        script.onerror = () => resolve(false);
-        document.body.appendChild(script);
-      });
-
-      const res = await loadScript();
-      if (!res) throw new Error("Razorpay SDK failed to load");
-
-      // 3. Open Razorpay Checkout
-      const options = {
-        key: "rzp_test_T13a3hAlG4BHrD", // Matching backend Test Key
-        amount: orderData.amount,
-        currency: orderData.currency,
-        name: "GharSeva",
-        description: isWallet ? "Wallet Money Addition" : `${booking?.categoryId || 'General'} Service Payment`,
-        order_id: orderData.id,
-        handler: async function (response) {
-          // Payment Success!
-          setProcessing(false);
-          if (isWallet) {
-            await addToWallet(amountToPay);
-            Alert.alert("Success", `₹${amountToPay} added to your wallet successfully!`);
-            navigation.navigate('GharSevaWallet');
-          } else if (booking) {
-            navigation.replace('BookingConfirmed', { bookingId: booking.id });
-          }
-        },
-        prefill: {
-          name: cardName || "User",
-          email: "user@example.com",
-          contact: "9999999999"
-        },
-        theme: {
-          color: COLORS.primary
-        }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', function (response){
-        Alert.alert("Payment Failed", response.error.description);
-        setProcessing(false);
-      });
-      rzp.open();
-    } catch (err) {
-      console.error(err);
-      Alert.alert("Payment Error", "Error initiating payment. Please try again.");
-      setProcessing(false);
-    }
+      } catch (err) {
+        console.error("Dummy payment error:", err);
+      }
+    }, 1500);
   };
 
   if (!isWallet && !booking) return <PaymentScreenSkeleton />;
@@ -185,7 +151,7 @@ export default function PaymentScreen({ route, navigation }) {
           <View style={styles.summaryBanner}>
             <Text style={styles.summaryLabel}>{isWallet ? 'ADD TO WALLET' : 'AMOUNT DUE'}</Text>
             <Text style={styles.summaryAmount}>₹{amountToPay.toFixed(2)}</Text>
-            <Text style={styles.summarySub}>{isWallet ? 'GharSeva Wallet Top-Up' : `${booking?.categoryId || 'General'} Home Service`}</Text>
+            <Text style={styles.summarySub}>{isWallet ? 'GharSeva Wallet Top-Up' : `${booking?.serviceName || 'General'} Home Service`}</Text>
           </View>
 
           {/* Payment Method Selector Tabs */}
@@ -217,7 +183,7 @@ export default function PaymentScreen({ route, navigation }) {
               <View style={styles.cardPreview}>
                 <View style={styles.cardPreviewHeader}>
                   <Text style={styles.cardPreviewLogo}>GharSeva Pay</Text>
-                  <Text style={styles.cardPreviewType}>VISA</Text>
+                  <Text style={styles.cardPreviewType}>{getCardType()}</Text>
                 </View>
                 
                 <Text style={styles.cardPreviewChip}>🪙</Text>
@@ -300,50 +266,139 @@ export default function PaymentScreen({ route, navigation }) {
             </View>
           )}
 
-          {/* UPI Mock Selector */}
+          {/* UPI Apps Selector */}
           {selectedMethod === 'upi' && (
             <View style={styles.alternativeCard}>
               <Text style={styles.altTitle}>UPI QR & Apps</Text>
               <Text style={styles.altDesc}>Pay instantly using any UPI app (Google Pay, PhonePe, Paytm, or BHIM).</Text>
               
               <View style={styles.upiGrid}>
-                {['Google Pay', 'PhonePe', 'Paytm', 'BHIM UPI'].map(app => (
-                  <View key={app} style={styles.upiItem}>
-                    <Text style={styles.upiEmoji}>📱</Text>
-                    <Text style={styles.upiLabel}>{app}</Text>
-                  </View>
+                {[
+                  { name: 'Google Pay', logo: 'https://logo.clearbit.com/pay.google.com' },
+                  { name: 'PhonePe', logo: 'https://img.icons8.com/color/96/phonepe.png' },
+                  { name: 'Paytm', logo: 'https://logo.clearbit.com/paytm.com' },
+                  { name: 'BHIM UPI', logo: 'https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo.png' }
+                ].map(app => (
+                  <TouchableOpacity 
+                    key={app.name} 
+                    style={[
+                      styles.upiItem, 
+                      selectedUpiApp === app.name && styles.upiItemSelected
+                    ]}
+                    onPress={() => {
+                      setSelectedUpiApp(app.name);
+                      setUpiId(''); // Clear VPA when selecting app
+                    }}
+                  >
+                    <Image source={{ uri: app.logo }} style={styles.upiLogo} resizeMode="contain" />
+                    <Text style={styles.upiLabel}>{app.name}</Text>
+                  </TouchableOpacity>
                 ))}
+              </View>
+
+              <Text style={styles.sectionDividerText}>OR PAY USING UPI ID</Text>
+              
+              <View style={styles.upiIdGroup}>
+                <TextInput
+                  style={[styles.input, upiId.trim().length > 0 && styles.upiIdInputActive]}
+                  placeholder="Enter UPI ID (e.g. username@bank)"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={upiId}
+                  onChangeText={(t) => {
+                    setUpiId(t);
+                    setSelectedUpiApp(null); // Clear selected app when typing
+                  }}
+                  autoCapitalize="none"
+                />
               </View>
             </View>
           )}
 
-          {/* Netbanking Mock Selector */}
+          {/* Netbanking Selector */}
           {selectedMethod === 'netbanking' && (
             <View style={styles.alternativeCard}>
-              <Text style={styles.altTitle}>Select Bank</Text>
+              <Text style={styles.altTitle}>Popular Banks</Text>
               <Text style={styles.altDesc}>Choose your bank to complete the payment transaction securely.</Text>
               
-              <View style={styles.bankList}>
-                {['State Bank of India', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Bank'].map(bank => (
-                  <View key={bank} style={styles.bankItem}>
-                    <Text style={styles.bankEmoji}>🏛️</Text>
-                    <Text style={styles.bankLabel}>{bank}</Text>
-                  </View>
+              <View style={styles.bankGrid}>
+                {[
+                  { name: 'SBI', fullName: 'State Bank of India', logo: 'https://logo.clearbit.com/sbi.co.in' },
+                  { name: 'HDFC', fullName: 'HDFC Bank', logo: 'https://logo.clearbit.com/hdfcbank.com' },
+                  { name: 'ICICI', fullName: 'ICICI Bank', logo: 'https://logo.clearbit.com/icicibank.com' },
+                  { name: 'Axis', fullName: 'Axis Bank', logo: 'https://logo.clearbit.com/axisbank.com' },
+                  { name: 'Kotak', fullName: 'Kotak Bank', logo: 'https://logo.clearbit.com/kotak.com' }
+                ].map(bank => (
+                  <TouchableOpacity 
+                    key={bank.name} 
+                    style={[
+                      styles.bankGridItem, 
+                      selectedBank === bank.fullName && styles.bankGridItemSelected
+                    ]}
+                    onPress={() => setSelectedBank(bank.fullName)}
+                  >
+                    <Image source={{ uri: bank.logo }} style={styles.bankLogo} resizeMode="contain" />
+                    <Text style={styles.bankGridLabel}>{bank.name}</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
+
+              <Text style={styles.sectionDividerText}>ALL OTHER BANKS</Text>
+              
+              <View style={styles.searchBarContainer}>
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="🔍 Search other banks..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={searchBankQuery}
+                  onChangeText={setSearchBankQuery}
+                />
+              </View>
+
+              {searchBankQuery.trim().length > 0 && (
+                <View style={styles.searchResultsList}>
+                  {['Bank of Baroda', 'Punjab National Bank', 'Canara Bank', 'Union Bank of India', 'IndusInd Bank', 'Yes Bank']
+                    .filter(b => b.toLowerCase().includes(searchBankQuery.toLowerCase()))
+                    .map(b => (
+                      <TouchableOpacity 
+                        key={b} 
+                        style={[
+                          styles.searchResultItem,
+                          selectedBank === b && styles.searchResultItemSelected
+                        ]}
+                        onPress={() => {
+                          setSelectedBank(b);
+                          setSearchBankQuery('');
+                        }}
+                      >
+                        <Text style={styles.searchResultText}>{b}</Text>
+                        {selectedBank === b && <Text style={styles.searchResultCheck}>✓</Text>}
+                      </TouchableOpacity>
+                    ))}
+                </View>
+              )}
+
+              {selectedBank && (
+                <View style={styles.selectedBankBadge}>
+                  <Text style={styles.selectedBankText}>Selected Bank: <Text style={{ fontWeight: '800' }}>{selectedBank}</Text></Text>
+                </View>
+              )}
             </View>
           )}
 
-          {/* Pay Securely Button */}
+          {/* Secure Checkout Pay Button */}
           <TouchableOpacity 
-            style={styles.payBtn} 
+            style={[
+              styles.payBtn,
+              ((selectedMethod === 'upi' && !selectedUpiApp && !upiId.trim()) ||
+              (selectedMethod === 'netbanking' && !selectedBank)) && styles.payBtnDisabled
+            ]} 
             onPress={handlePay} 
             disabled={processing}
           >
             {processing ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.payBtnText}>Pay Securely (₹{amountToPay.toFixed(2)})</Text>
+              <Text style={styles.payBtnText}>🔒 Pay Securely (₹{amountToPay.toFixed(2)})</Text>
             )}
           </TouchableOpacity>
 
@@ -369,7 +424,7 @@ const styles = StyleSheet.create({
     ...SHADOW.sm,
   },
   summaryLabel: { fontSize: 11, fontFamily: 'Outfit_700Bold', color: COLORS.textMuted, letterSpacing: 1 },
-  summaryAmount: { fontSize: 38, fontFamily: 'Outfit_800ExtraBold', color: '#1E1F4B', marginVertical: 6 },
+  summaryAmount: { fontSize: 38, fontFamily: 'Outfit_800ExtraBold', color: '#1E1F4B', marginVertical: 6, fontWeight: '900' },
   summarySub: { fontSize: 13, fontFamily: 'Outfit_500Medium', color: COLORS.textSecondary },
 
   // Method Selection Tabs
@@ -396,14 +451,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Outfit_600SemiBold',
     color: COLORS.textSecondary,
+    fontWeight: '700',
   },
   tabTextActive: {
     color: COLORS.primary,
   },
 
-  // 3D Visual Card Preview
+  // Credit Card Preview
   cardPreview: {
-    backgroundColor: '#1E1F4B',
+    backgroundColor: '#1E293B',
     borderRadius: 20,
     padding: 24,
     aspectRatio: 1.58, // Standard credit card ratio
@@ -412,11 +468,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.md,
-    ...SHADOW.md,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    elevation: 8,
   },
   cardPreviewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardPreviewLogo: { color: '#ffffff', fontSize: 14, fontFamily: 'Outfit_700Bold', letterSpacing: 0.5 },
-  cardPreviewType: { color: '#FFD700', fontSize: 16, fontFamily: 'Outfit_800ExtraBold', italic: true },
+  cardPreviewLogo: { color: '#ffffff', fontSize: 14, fontFamily: 'Outfit_700Bold', letterSpacing: 0.5, fontWeight: '800' },
+  cardPreviewType: { color: '#FFD700', fontSize: 14, fontFamily: 'Outfit_800ExtraBold', fontWeight: '900', letterSpacing: 1 },
   cardPreviewChip: { fontSize: 32, marginVertical: 4 },
   cardPreviewNumber: {
     color: '#ffffff',
@@ -427,6 +487,7 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
+    fontWeight: '700',
   },
   cardPreviewFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   cardPreviewMetaLabel: { color: '#ffffff80', fontSize: 8, fontFamily: 'Outfit_500Medium', letterSpacing: 0.5, marginBottom: 2 },
@@ -443,7 +504,7 @@ const styles = StyleSheet.create({
     ...SHADOW.sm,
   },
   inputGroup: { marginBottom: 16 },
-  inputLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: COLORS.textSecondary, marginBottom: 6 },
+  inputLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: COLORS.textSecondary, marginBottom: 6, fontWeight: '700' },
   input: {
     backgroundColor: COLORS.bgSoft,
     borderWidth: 1,
@@ -468,35 +529,98 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     ...SHADOW.sm,
   },
-  altTitle: { fontSize: 16, fontFamily: 'Outfit_700Bold', color: '#1E1F4B' },
+  altTitle: { fontSize: 16, fontFamily: 'Outfit_700Bold', color: '#1E1F4B', fontWeight: '800' },
   altDesc: { fontSize: 12, fontFamily: 'Outfit_400Regular', color: COLORS.textSecondary, marginTop: 4, marginBottom: 20, lineHeight: 18 },
   
-  upiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // UPI styles
+  upiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' },
   upiItem: {
     width: '48%',
     backgroundColor: COLORS.bgSoft,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: COLORS.border,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
+    marginBottom: 8,
   },
-  upiEmoji: { fontSize: 24, marginBottom: 6 },
-  upiLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B' },
+  upiItemSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  upiLogo: { width: 50, height: 26, marginBottom: 8 },
+  upiLabel: { fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B', fontWeight: '700' },
+  sectionDividerText: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginVertical: 18,
+    letterSpacing: 1,
+  },
+  upiIdGroup: { marginBottom: 8 },
+  upiIdInputActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
 
-  bankList: { gap: 10 },
-  bankItem: {
-    flexDirection: 'row',
+  // Netbanking styles
+  bankGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
+  bankGridItem: {
+    width: '31%',
+    backgroundColor: COLORS.bgSoft,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingVertical: 14,
     alignItems: 'center',
+    marginBottom: 8,
+  },
+  bankGridItemSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryLight,
+  },
+  bankLogo: { width: 30, height: 30, marginBottom: 8, borderRadius: 15 },
+  bankGridLabel: { fontSize: 11, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B', fontWeight: '700' },
+  
+  searchBarContainer: { marginBottom: SPACING.md },
+  searchInput: {
     backgroundColor: COLORS.bgSoft,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
-    padding: 16,
-    gap: 14,
+    padding: 14,
+    fontSize: 14,
+    color: '#1E1F4B',
   },
-  bankEmoji: { fontSize: 20 },
-  bankLabel: { fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B' },
+  searchResultsList: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    backgroundColor: COLORS.bgSoft,
+    marginBottom: SPACING.md,
+    overflow: 'hidden',
+  },
+  searchResultItem: {
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  searchResultItemSelected: {
+    backgroundColor: COLORS.primaryLight,
+  },
+  searchResultText: { fontSize: 13, color: '#1E1F4B', fontWeight: '600' },
+  searchResultCheck: { color: COLORS.primary, fontWeight: '800' },
+  selectedBankBadge: {
+    backgroundColor: COLORS.primaryLight,
+    padding: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  selectedBankText: { fontSize: 13, color: COLORS.primary },
 
   // Pay button
   payBtn: {
@@ -507,5 +631,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     ...SHADOW.sm,
   },
-  payBtnText: { color: '#ffffff', fontSize: 16, fontFamily: 'Outfit_700Bold' },
+  payBtnDisabled: {
+    backgroundColor: COLORS.textMuted,
+    opacity: 0.6,
+  },
+  payBtnText: { color: '#ffffff', fontSize: 16, fontFamily: 'Outfit_700Bold', fontWeight: '900' },
 });

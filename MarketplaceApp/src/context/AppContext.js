@@ -110,18 +110,25 @@ export function AppProvider({ children }) {
   };
 
   useEffect(() => {
-    fetchCategories();
-    loadStoredUser();
-    loadWalletBalance();
+    const init = async () => {
+      const loadedCats = await fetchCategories();
+      await loadStoredUser(loadedCats);
+      await loadWalletBalance();
+    };
+    init();
   }, []);
 
-  const loadStoredUser = async () => {
+  const loadStoredUser = async (loadedCats = categories) => {
     try {
       const storedUser = await AsyncStorage.getItem('@currentUser');
       if (storedUser) {
         const user = JSON.parse(storedUser);
         setCurrentUser(user);
-        fetchUserBookings(user.id);
+        if (user.isAvailable !== undefined) {
+          fetchProviderBookings(user.id, loadedCats);
+        } else {
+          fetchUserBookings(user.id, loadedCats);
+        }
       }
     } catch (error) {
       console.error("Failed to load user from storage:", error);
@@ -136,12 +143,14 @@ export function AppProvider({ children }) {
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
+        return data;
       }
     } catch (error) {
       console.error("Failed to fetch categories:", error);
     } finally {
       setIsCategoriesLoading(false);
     }
+    return [];
   };
 
   // --- Auth ---
@@ -378,12 +387,12 @@ export function AppProvider({ children }) {
           ...b,
           status: b.status.toLowerCase(),
           // we need to look up category details for rendering
-          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
-          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
-          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+          categoryIcon: cats.find(c => c.id == b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id == b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id == b.categoryId)?.services.find(s => s.id == b.serviceId)?.name || b.categoryId
         }));
         setBookings(mappedData);
-        const active = mappedData.find(b => b.status === 'active' || b.status === 'searching');
+        const active = mappedData.find(b => b.status === 'active' || b.status === 'searching' || b.status === 'in_progress');
         setActiveBooking(active || null);
       }
     } catch (error) {
@@ -399,9 +408,9 @@ export function AppProvider({ children }) {
         const mappedData = data.map(b => ({
           ...b,
           status: b.status.toLowerCase(),
-          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
-          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
-          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+          categoryIcon: cats.find(c => c.id == b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id == b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id == b.categoryId)?.services.find(s => s.id == b.serviceId)?.name || b.categoryId
         }));
         setBookings(mappedData);
       }
@@ -751,7 +760,7 @@ export function AppProvider({ children }) {
   };
 
   // Helper getters
-  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'searching');
+  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'searching' || b.status === 'in_progress');
   const getPastBookings = () => bookings.filter(b => b.status === 'completed' || b.status === 'cancelled');
 
   return (

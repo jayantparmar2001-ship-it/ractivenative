@@ -108,9 +108,9 @@ function HomeScreenContent({ navigation }) {
                   </View>
                   <Text style={styles.upcomingName} numberOfLines={1}>{b.serviceName}</Text>
                   <Text style={styles.upcomingDate}>{b.date} · {b.time}</Text>
-                  <View style={[styles.upcomingStatus, { backgroundColor: b.status === 'active' ? COLORS.accentLight : COLORS.bgSoft }]}>
-                    <Text style={[styles.upcomingStatusText, { color: b.status === 'active' ? COLORS.accent : COLORS.textMuted }]}>
-                      {b.status === 'active' ? '🟢 Active' : '📅 Upcoming'}
+                  <View style={[styles.upcomingStatus, { backgroundColor: (b.status === 'active' || b.status === 'in_progress') ? COLORS.accentLight : COLORS.bgSoft }]}>
+                    <Text style={[styles.upcomingStatusText, { color: (b.status === 'active' || b.status === 'in_progress') ? COLORS.accent : COLORS.textMuted }]}>
+                      {b.status === 'active' ? '🟢 Active' : b.status === 'in_progress' ? '⚡ In Progress' : '📅 Upcoming'}
                     </Text>
                   </View>
                 </View>

@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert,
+  TouchableOpacity, Alert, Platform, Modal, TextInput,
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 
 const STATUS_CONFIG = {
   active: { label: '🟢 Active', bg: COLORS.accentLight, color: COLORS.accent },
+  in_progress: { label: '⚡ In Progress', bg: '#FFF4E6', color: '#FD7E14' },
   upcoming: { label: '📅 Upcoming', bg: '#EEF0FF', color: COLORS.primary },
   completed: { label: '✅ Completed', bg: COLORS.bgSoft, color: COLORS.textMuted },
   cancelled: { label: '❌ Cancelled', bg: '#FFF0F0', color: COLORS.danger },
 };
 
-function BookingCard({ booking, onCancel, onTrack }) {
+function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay }) {
   const sc = STATUS_CONFIG[booking.status] || STATUS_CONFIG.upcoming;
   return (
     <View style={styles.card}>
@@ -34,18 +35,31 @@ function BookingCard({ booking, onCancel, onTrack }) {
       <View style={styles.divider} />
 
       {/* Pro info */}
-      <View style={styles.proRow}>
-        <View style={[styles.proAvatar, { backgroundColor: booking.pro.color }]}>
-          <Text style={styles.proAvatarText}>
-            {booking.pro.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-          </Text>
+      {booking.pro ? (
+        <View style={styles.proRow}>
+          <View style={[styles.proAvatar, { backgroundColor: booking.pro.color }]}>
+            <Text style={styles.proAvatarText}>
+              {booking.pro.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+            </Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.proName}>{booking.pro.name}</Text>
+            <Text style={styles.proRating}>⭐ {booking.pro.rating} · Verified Pro</Text>
+          </View>
+          <Text style={styles.price}>₹{booking.price}</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.proName}>{booking.pro.name}</Text>
-          <Text style={styles.proRating}>⭐ {booking.pro.rating} · Verified Pro</Text>
+      ) : (
+        <View style={styles.proRow}>
+          <View style={[styles.proAvatar, { backgroundColor: COLORS.border }]}>
+            <Text style={styles.proAvatarText}>?</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.proName}>No Professional Assigned</Text>
+            <Text style={styles.proRating}>Service was not started</Text>
+          </View>
+          <Text style={styles.price}>₹{booking.price}</Text>
         </View>
-        <Text style={styles.price}>₹{booking.price}</Text>
-      </View>
+      )}
 
       {/* Start OTP Display */}
       {booking.startOtp && (booking.status === 'active' || booking.status === 'upcoming') && (
@@ -70,6 +84,13 @@ function BookingCard({ booking, onCancel, onTrack }) {
           <Text style={styles.cancelBtnText}>Cancel Booking</Text>
         </TouchableOpacity>
       )}
+      {booking.status === 'in_progress' && (
+        <TouchableOpacity
+          style={[styles.cancelBtn, { backgroundColor: COLORS.accent, borderColor: COLORS.accent }]}
+          onPress={() => onCompleteAndPay(booking)}>
+          <Text style={[styles.cancelBtnText, { color: '#fff' }]}>Complete & Pay</Text>
+        </TouchableOpacity>
+      )}
       {booking.status === 'completed' && (
         <View style={styles.rateRow}>
           <Text style={styles.rateLabel}>Rate this service:</Text>
@@ -85,18 +106,69 @@ function BookingCard({ booking, onCancel, onTrack }) {
 }
 
 export default function BookingsScreen({ navigation }) {
-  const { getUpcomingBookings, getPastBookings, cancelBooking } = useApp();
+  const { getUpcomingBookings, getPastBookings, cancelBooking, completeBooking } = useApp();
   const [tab, setTab] = useState('upcoming');
+  const [cancelModalVisible, setCancelModalVisible] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [selectedReasonOption, setSelectedReasonOption] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   const upcoming = getUpcomingBookings();
   const past = getPastBookings();
   const data = tab === 'upcoming' ? upcoming : past;
 
   const handleCancel = (booking) => {
-    Alert.alert('Cancel Booking', `Cancel "${booking.serviceName}"?`, [
-      { text: 'No', style: 'cancel' },
-      { text: 'Yes, Cancel', style: 'destructive', onPress: () => cancelBooking(booking.id) },
-    ]);
+    setSelectedBooking(booking);
+    setCancelReason('');
+    setSelectedReasonOption('');
+    setSuccessMessage('');
+    setCancelModalVisible(true);
+  };
+
+  const handleConfirmCancel = async () => {
+    const finalReason = selectedReasonOption === 'Other' ? cancelReason : selectedReasonOption;
+    if (!finalReason) {
+      if (Platform.OS === 'web') {
+        alert("Please select or type a cancellation reason.");
+      } else {
+        Alert.alert("Reason Required", "Please select a cancellation reason.");
+      }
+      return;
+    }
+
+    try {
+      await cancelBooking(selectedBooking.id);
+      const msg = `Booking cancelled successfully.\nReason: ${finalReason}`;
+      setSuccessMessage(msg);
+    } catch (err) {
+      if (Platform.OS === 'web') {
+        alert("Failed to cancel booking.");
+      } else {
+        Alert.alert("Error", "Failed to cancel booking.");
+      }
+    }
+  };
+
+  const handleCompleteAndPay = async (booking) => {
+    try {
+      const res = await completeBooking(booking.id);
+      if (res.success) {
+        navigation.navigate('PaymentScreen', { bookingId: booking.id });
+      } else {
+        if (Platform.OS === 'web') {
+          alert(res.error || 'Failed to complete job');
+        } else {
+          Alert.alert('Error', res.error || 'Failed to complete job');
+        }
+      }
+    } catch (err) {
+      if (Platform.OS === 'web') {
+        alert('An unexpected error occurred.');
+      } else {
+        Alert.alert('Error', 'An unexpected error occurred.');
+      }
+    }
   };
 
   return (
@@ -132,11 +204,99 @@ export default function BookingsScreen({ navigation }) {
           </View>
         ) : (
           data.map(b => (
-            <BookingCard key={b.id} booking={b} onCancel={handleCancel} onTrack={(booking) => navigation.navigate('TrackingScreen', { bookingId: booking.id })} />
+            <BookingCard 
+              key={b.id} 
+              booking={b} 
+              onCancel={handleCancel} 
+              onTrack={(booking) => navigation.navigate('TrackingScreen', { bookingId: booking.id })} 
+              onCompleteAndPay={handleCompleteAndPay}
+            />
           ))
         )}
         <View style={{ height: SPACING.xl }} />
       </ScrollView>
+
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={cancelModalVisible}
+        onRequestClose={() => setCancelModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            {successMessage ? (
+              <View style={{ alignItems: 'center', paddingVertical: SPACING.md }}>
+                <View style={styles.checkCircle}>
+                  <Text style={styles.checkIcon}>✓</Text>
+                </View>
+                <Text style={styles.modalTitle}>Booking Cancelled</Text>
+                <Text style={[styles.modalSubtitle, { textAlign: 'center', marginVertical: SPACING.sm }]}>
+                  {successMessage}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.modalBtn, styles.goBackBtn, { width: '100%', marginTop: SPACING.md }]}
+                  onPress={() => {
+                    setCancelModalVisible(false);
+                    setSuccessMessage('');
+                    setSelectedBooking(null);
+                  }}
+                >
+                  <Text style={styles.goBackBtnText}>Dismiss</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.modalTitle}>Cancel Booking</Text>
+                <Text style={styles.modalSubtitle}>
+                  Please select a reason to cancel your service for "{selectedBooking?.serviceName}":
+                </Text>
+
+                {['Change of mind', 'Professional taking too long', 'Booked by mistake', 'Other'].map(opt => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[
+                      styles.optionBtn,
+                      selectedReasonOption === opt && styles.optionBtnSelected
+                    ]}
+                    onPress={() => setSelectedReasonOption(opt)}
+                  >
+                    <View style={styles.radioButton}>
+                      {selectedReasonOption === opt && <View style={styles.radioButtonSelected} />}
+                    </View>
+                    <Text style={styles.optionText}>{opt}</Text>
+                  </TouchableOpacity>
+                ))}
+
+                {selectedReasonOption === 'Other' && (
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Enter cancellation reason..."
+                    placeholderTextColor={COLORS.textMuted}
+                    value={cancelReason}
+                    onChangeText={setCancelReason}
+                    multiline
+                  />
+                )}
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={[styles.modalBtn, styles.goBackBtn]}
+                    onPress={() => setCancelModalVisible(false)}
+                  >
+                    <Text style={styles.goBackBtnText}>Go Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalBtn, styles.confirmCancelBtn]}
+                    onPress={handleConfirmCancel}
+                  >
+                    <Text style={styles.confirmCancelBtnText}>Cancel Booking</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -186,4 +346,45 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md, paddingHorizontal: 24, paddingVertical: 12,
   },
   emptyBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center', padding: SPACING.md
+  },
+  modalContent: {
+    backgroundColor: COLORS.bg, borderRadius: RADIUS.xl, padding: SPACING.lg,
+    width: '100%', maxWidth: 400, borderWidth: 1, borderColor: COLORS.border,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25, shadowRadius: 15, elevation: 12,
+  },
+  modalTitle: { fontSize: 20, fontWeight: '900', color: COLORS.textPrimary, marginBottom: 6 },
+  modalSubtitle: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 18, marginBottom: SPACING.md },
+  optionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS.md,
+    borderWidth: 1, borderColor: COLORS.border, marginBottom: 8,
+  },
+  optionBtnSelected: { borderColor: COLORS.primary, backgroundColor: COLORS.primary + '10' },
+  radioButton: {
+    width: 18, height: 18, borderRadius: 9, borderWidth: 2,
+    borderColor: COLORS.textMuted, justifyContent: 'center', alignItems: 'center'
+  },
+  radioButtonSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
+  optionText: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
+  textInput: {
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
+    padding: SPACING.sm, minHeight: 60, marginTop: SPACING.xs, marginBottom: SPACING.md,
+    color: COLORS.textPrimary, fontSize: 14, textAlignVertical: 'top'
+  },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: SPACING.sm },
+  modalBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center' },
+  goBackBtn: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border },
+  goBackBtnText: { fontSize: 14, fontWeight: '700', color: COLORS.textSecondary },
+  confirmCancelBtn: { backgroundColor: COLORS.danger },
+  confirmCancelBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  checkCircle: {
+    width: 60, height: 60, borderRadius: 30,
+    backgroundColor: COLORS.accent, justifyContent: 'center', alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  checkIcon: { fontSize: 32, color: '#fff', fontWeight: '900' },
 });

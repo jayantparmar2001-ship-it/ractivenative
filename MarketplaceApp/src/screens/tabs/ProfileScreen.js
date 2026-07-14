@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
   TouchableOpacity, Alert, Platform, Modal, Image, TextInput, Share,
@@ -33,6 +33,56 @@ export default function ProfileScreen({ navigation }) {
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [logoutVisible, setLogoutVisible] = useState(false);
   const [picModalVisible, setPicModalVisible] = useState(false);
+  const [contactModalVisible, setContactModalVisible] = useState(false);
+
+  // Contact Support States
+  const [contactView, setContactView] = useState('menu'); // 'menu', 'chat', 'call', 'email', 'email_success'
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [emailForm, setEmailForm] = useState({ subject: '', body: '' });
+  const chatScrollRef = useRef(null);
+
+  const handleStartChat = () => {
+    setChatMessages([
+      { id: '1', sender: 'agent', text: 'Hello! I am Rahul from GharSeva Support. How can I assist you with your bookings or payments today?' }
+    ]);
+    setChatInput('');
+    setContactView('chat');
+  };
+
+  const handleSendMessage = () => {
+    if (!chatInput.trim()) return;
+
+    const userMsg = { id: String(Date.now()), sender: 'user', text: chatInput.trim() };
+    setChatMessages(prev => [...prev, userMsg]);
+    setChatInput('');
+
+    // Simulate Agent typing response after 1.2 seconds
+    setTimeout(() => {
+      let agentReplyText = "I see. Let me look into that booking for you. Could you please confirm if this is regarding your recent payment or the service quality?";
+      if (chatMessages.length > 2) {
+        agentReplyText = "Got it. I have flagged this to our specialized team, and they will coordinate with the professional. You will receive an update in the app within 15 minutes.";
+      } else if (chatMessages.length > 4) {
+        agentReplyText = "You're welcome! Feel free to reach out if you have any other questions. Have a nice day!";
+      }
+
+      const agentMsg = { id: String(Date.now() + 1), sender: 'agent', text: agentReplyText };
+      setChatMessages(prev => [...prev, agentMsg]);
+    }, 1200);
+  };
+
+  const handleSubmitEmail = () => {
+    if (!emailForm.subject.trim() || !emailForm.body.trim()) {
+      if (Platform.OS === 'web') {
+        alert("Please fill in both subject and description.");
+      } else {
+        Alert.alert("Required Fields", "Please fill in both subject and description.");
+      }
+      return;
+    }
+    setContactView('email_success');
+    setEmailForm({ subject: '', body: '' });
+  };
 
   // Edit Profile Form State
   const [editForm, setEditForm] = useState({
@@ -265,6 +315,7 @@ export default function ProfileScreen({ navigation }) {
               { label: 'About Us', icon: 'ℹ️', action: () => navigation.navigate('AboutUs') },
               { label: 'Terms of Services', icon: '📄', action: () => navigation.navigate('TermsOfServices') },
               { label: 'Privacy Policy', icon: '🔒', action: () => navigation.navigate('PrivacyPolicy') },
+              { label: 'Contact Us', icon: '📞', action: () => setContactModalVisible(true) },
               { label: 'Account Delete', icon: '⚠️', action: () => setDeleteModalVisible(true), textStyle: { color: COLORS.danger } },
               { label: 'Logout', icon: '🚪', action: () => setLogoutVisible(true) }
             ].map((item, i, arr) => (
@@ -414,6 +465,223 @@ export default function ProfileScreen({ navigation }) {
             <TouchableOpacity style={[styles.picOptionBtn, { backgroundColor: COLORS.bgSoft, marginTop: 10 }]} onPress={() => setPicModalVisible(false)}>
               <Text style={[styles.picOptionText, { color: COLORS.textSecondary }]}>Cancel</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Contact Customer Support Modal */}
+      <Modal visible={contactModalVisible} transparent animationType="slide" onRequestClose={() => { setContactModalVisible(false); setContactView('menu'); }}>
+        <View style={styles.modalOverlay}>
+          <View style={[
+            styles.modalContent, 
+            contactView === 'chat' && { height: '80%', maxHeight: 600 }
+          ]}>
+            
+            {/* VIEW: MENU */}
+            {contactView === 'menu' && (
+              <>
+                <Text style={styles.modalTitle}>📞 Contact Support</Text>
+                <Text style={[styles.modalMsg, { marginBottom: 16 }]}>
+                  We are available 24/7. Select a support option to connect with our team:
+                </Text>
+                
+                <TouchableOpacity 
+                  style={styles.contactOptionCard}
+                  onPress={handleStartChat}
+                >
+                  <View style={styles.contactIconContainer}>
+                    <Text style={{ fontSize: 24 }}>💬</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.contactOptionTitle}>Chat Support</Text>
+                    <Text style={styles.contactOptionDesc}>Instant chat with our customer service agent.</Text>
+                    <Text style={styles.contactOptionStatus}>🟢 Active (Wait time: {"<"} 2 min)</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={styles.contactOptionCard}
+                  onPress={() => setContactView('call')}
+                >
+                  <View style={styles.contactIconContainer}>
+                    <Text style={{ fontSize: 24 }}>📞</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.contactOptionTitle}>Phone Support</Text>
+                    <Text style={styles.contactOptionDesc}>Speak directly with our support specialist.</Text>
+                    <Text style={styles.contactOptionStatus}>🟢 Active (Toll Free: 1800-419-3333)</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  style={[styles.contactOptionCard, { marginBottom: 20 }]}
+                  onPress={() => setContactView('email')}
+                >
+                  <View style={styles.contactIconContainer}>
+                    <Text style={{ fontSize: 24 }}>✉️</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.contactOptionTitle}>Email Support</Text>
+                    <Text style={styles.contactOptionDesc}>Send us an email support ticket.</Text>
+                    <Text style={styles.contactOptionStatus}>⏱️ Response within 4-6 hours</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={[styles.modalBtn, styles.btnCancel, { width: '100%' }]} onPress={() => setContactModalVisible(false)}>
+                  <Text style={styles.btnCancelText}>Close</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {/* VIEW: CHAT SUPPORT */}
+            {contactView === 'chat' && (
+              <View style={{ flex: 1, width: '100%' }}>
+                {/* Chat Header */}
+                <View style={styles.chatHeader}>
+                  <View style={styles.chatAgentInfo}>
+                    <View style={styles.chatAgentAvatar}>
+                      <Text style={styles.chatAgentAvatarText}>R</Text>
+                    </View>
+                    <View>
+                      <Text style={styles.chatAgentName}>Rahul (Support Expert)</Text>
+                      <Text style={styles.chatAgentStatus}>🟢 Online</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity style={styles.chatCloseBtn} onPress={() => setContactView('menu')}>
+                    <Text style={{ fontSize: 18, color: COLORS.textSecondary }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Chat Message Box */}
+                <ScrollView 
+                  ref={chatScrollRef}
+                  style={styles.chatMessagesContainer}
+                  contentContainerStyle={{ paddingVertical: 10 }}
+                  onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
+                >
+                  {chatMessages.map(msg => (
+                    <View 
+                      key={msg.id} 
+                      style={[
+                        styles.chatBubble,
+                        msg.sender === 'user' ? styles.chatBubbleUser : styles.chatBubbleAgent
+                      ]}
+                    >
+                      <Text style={[
+                        styles.chatBubbleText,
+                        msg.sender === 'user' ? { color: '#fff' } : { color: COLORS.textPrimary }
+                      ]}>
+                        {msg.text}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+
+                {/* Chat Input Footer */}
+                <View style={styles.chatInputFooter}>
+                  <TextInput
+                    style={styles.chatInput}
+                    placeholder="Type your message..."
+                    placeholderTextColor={COLORS.textMuted}
+                    value={chatInput}
+                    onChangeText={setChatInput}
+                  />
+                  <TouchableOpacity style={styles.chatSendBtn} onPress={handleSendMessage}>
+                    <Text style={styles.chatSendBtnText}>Send</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* VIEW: PHONE SUPPORT (CALL OVERLAY) */}
+            {contactView === 'call' && (
+              <View style={{ alignItems: 'center', paddingVertical: SPACING.lg, width: '100%' }}>
+                <View style={styles.pulsingCallIconContainer}>
+                  <Text style={{ fontSize: 44 }}>📞</Text>
+                </View>
+                <Text style={styles.modalTitle}>Calling Support Care</Text>
+                <Text style={[styles.modalMsg, { color: COLORS.textMuted, marginTop: 4 }]}>Toll Free: 1800-419-3333</Text>
+                
+                <Text style={{ fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', marginTop: 24, marginBottom: 30, paddingHorizontal: 20 }}>
+                  Connecting your line directly with our support helpdesk...
+                </Text>
+
+                <TouchableOpacity 
+                  style={[styles.modalBtn, { backgroundColor: COLORS.danger, width: '100%' }]} 
+                  onPress={() => setContactView('menu')}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '800' }}>🔴 Hang Up</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* VIEW: EMAIL SUPPORT FORM */}
+            {contactView === 'email' && (
+              <View style={{ width: '100%' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <Text style={styles.modalTitle}>✉️ Email Support</Text>
+                  <TouchableOpacity onPress={() => setContactView('menu')}>
+                    <Text style={{ fontSize: 16, color: COLORS.textSecondary }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+                
+                <Text style={[styles.modalMsg, { marginBottom: 16 }]}>
+                  Please fill out your query and our team will get back to you via email.
+                </Text>
+
+                <View style={styles.formGroup}>
+                  <Text style={styles.inputLabel}>Subject</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g. Refund query, App bug, etc."
+                    placeholderTextColor={COLORS.textMuted}
+                    value={emailForm.subject}
+                    onChangeText={t => setEmailForm(prev => ({ ...prev, subject: t }))}
+                  />
+                </View>
+
+                <View style={styles.formGroup}>
+                  <Text style={styles.inputLabel}>Description</Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 100, textAlignVertical: 'top' }]}
+                    placeholder="Describe your issue in detail..."
+                    placeholderTextColor={COLORS.textMuted}
+                    value={emailForm.body}
+                    onChangeText={t => setEmailForm(prev => ({ ...prev, body: t }))}
+                    multiline
+                    numberOfLines={4}
+                  />
+                </View>
+
+                <View style={styles.modalActionsRow}>
+                  <TouchableOpacity style={[styles.modalBtn, styles.btnCancel]} onPress={() => setContactView('menu')}>
+                    <Text style={styles.btnCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.modalBtn, styles.btnSave]} onPress={handleSubmitEmail}>
+                    <Text style={styles.btnSaveText}>Send Email</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* VIEW: EMAIL SUCCESS */}
+            {contactView === 'email_success' && (
+              <View style={{ alignItems: 'center', paddingVertical: SPACING.lg, width: '100%' }}>
+                <Text style={{ fontSize: 48, marginBottom: 10 }}>📨</Text>
+                <Text style={styles.modalTitle}>Ticket Submitted</Text>
+                <Text style={[styles.modalMsg, { textAlign: 'center', marginTop: 8 }]}>
+                  Your ticket has been sent to support@gharseva.com. We will reply to your registered email address shortly.
+                </Text>
+
+                <TouchableOpacity 
+                  style={[styles.modalBtn, styles.btnCancel, { width: '100%', marginTop: 24 }]} 
+                  onPress={() => setContactView('menu')}
+                >
+                  <Text style={styles.btnCancelText}>Back to Help Menu</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
           </View>
         </View>
       </Modal>
@@ -611,4 +879,65 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: COLORS.primary + '20',
   },
   picOptionText: { color: COLORS.primary, fontSize: 14, fontFamily: 'Outfit_700Bold' },
+  contactOptionCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
+    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: 12, marginBottom: 10, width: '100%'
+  },
+  contactIconContainer: {
+    width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF',
+    justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border
+  },
+  contactOptionTitle: { fontSize: 14, fontWeight: '800', color: COLORS.textPrimary },
+  contactOptionDesc: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2, lineHeight: 16 },
+  contactOptionStatus: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, marginTop: 4 },
+  
+  // Custom Chat Simulator Styles
+  chatHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingBottom: 12, borderBottomWidth: 1, borderColor: COLORS.border, width: '100%'
+  },
+  chatAgentInfo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chatAgentAvatar: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.primary,
+    justifyContent: 'center', alignItems: 'center'
+  },
+  chatAgentAvatarText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  chatAgentName: { fontSize: 13, fontWeight: '800', color: COLORS.textPrimary },
+  chatAgentStatus: { fontSize: 11, color: COLORS.accent, fontWeight: '600', marginTop: 1 },
+  chatCloseBtn: { padding: 6 },
+  chatMessagesContainer: { flex: 1, width: '100%', marginVertical: 10 },
+  chatBubble: {
+    padding: 12, borderRadius: 16, marginVertical: 4, maxWidth: '75%',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05, shadowRadius: 2, elevation: 1,
+  },
+  chatBubbleUser: {
+    backgroundColor: COLORS.primary, alignSelf: 'flex-end',
+    borderTopRightRadius: 2,
+  },
+  chatBubbleAgent: {
+    backgroundColor: COLORS.bgSoft, alignSelf: 'flex-start',
+    borderTopLeftRadius: 2, borderWidth: 1, borderColor: COLORS.border
+  },
+  chatBubbleText: { fontSize: 13, lineHeight: 18 },
+  chatInputFooter: {
+    flexDirection: 'row', gap: 8, paddingTop: 10,
+    borderTopWidth: 1, borderColor: COLORS.border, width: '100%'
+  },
+  chatInput: {
+    flex: 1, backgroundColor: COLORS.bgSoft, borderRadius: 12,
+    paddingHorizontal: 14, paddingVertical: 10, fontSize: 13,
+    color: '#1E1F4B', borderWidth: 1, borderColor: COLORS.border
+  },
+  chatSendBtn: {
+    backgroundColor: COLORS.primary, paddingHorizontal: 18,
+    borderRadius: 12, justifyContent: 'center', alignItems: 'center'
+  },
+  chatSendBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  pulsingCallIconContainer: {
+    width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.primaryLight,
+    justifyContent: 'center', alignItems: 'center', marginBottom: 16,
+    borderWidth: 2, borderColor: COLORS.primary + '30'
+  },
 });
