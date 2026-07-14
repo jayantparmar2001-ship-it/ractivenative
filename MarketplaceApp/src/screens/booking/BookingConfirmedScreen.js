@@ -21,7 +21,7 @@ export default function BookingConfirmedScreen({ route, navigation }) {
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const scaleAnim = useState(new Animated.Value(0))[0];
-  const { fetchBookingById, cancelBooking } = useApp();
+  const { fetchBookingById, cancelBooking, rateBooking } = useApp();
   const redirectTimerRef = useRef(null);
 
   const bookingStatus = booking?.status ? booking.status.toLowerCase() : '';
@@ -268,7 +268,7 @@ export default function BookingConfirmedScreen({ route, navigation }) {
         {/* Rating option when completed */}
         {bookingStatus === 'completed' && (
           <View style={styles.ratingCard}>
-            {feedbackSubmitted ? (
+            {(feedbackSubmitted || booking.proRating) ? (
               <View style={styles.feedbackSuccessContainer}>
                 <Text style={styles.feedbackSuccessEmoji}>🎉</Text>
                 <Text style={styles.feedbackSuccessTitle}>Rating Submitted!</Text>
@@ -302,7 +302,10 @@ export default function BookingConfirmedScreen({ route, navigation }) {
                     />
                     <TouchableOpacity 
                       style={styles.submitRatingBtn}
-                      onPress={() => setFeedbackSubmitted(true)}
+                      onPress={async () => {
+                        await rateBooking(booking.id, selectedRating, feedbackText);
+                        setFeedbackSubmitted(true);
+                      }}
                     >
                       <Text style={styles.submitRatingBtnText}>Submit Feedback & Rating</Text>
                     </TouchableOpacity>

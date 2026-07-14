@@ -488,6 +488,26 @@ export function AppProvider({ children }) {
     }
   };
 
+  const rateBooking = async (bookingId, rating, feedback) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/rate?rating=${rating}&feedback=${encodeURIComponent(feedback || '')}`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (currentUser) {
+          fetchUserBookings(currentUser.id, categories);
+        }
+        return { success: true, booking: data };
+      } else {
+        return { success: false, error: 'Failed to submit rating' };
+      }
+    } catch (error) {
+      console.error("Failed to rate booking:", error);
+      return { success: false, error: error.message };
+    }
+  };
+
   const acceptBooking = async (bookingId, proId) => {
     try {
       const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/accept?proId=${proId}`, {
@@ -772,7 +792,7 @@ export function AppProvider({ children }) {
       fetchAvailableBookings, acceptBooking, fetchBookingById,
       bookings, activeBooking,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
-      startBooking, completeBooking, updateProviderProfile,
+      startBooking, completeBooking, updateProviderProfile, rateBooking,
       getUpcomingBookings, getPastBookings,
       categories, isCategoriesLoading, fetchCategories,
       deleteCategory, deleteService,

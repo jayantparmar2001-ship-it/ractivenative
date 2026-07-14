@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert, Platform, Modal, TextInput,
+  TouchableOpacity, Alert, Platform, Modal, TextInput, ActivityIndicator,
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STATUS_CONFIG = {
   active: { label: '🟢 Active', bg: COLORS.accentLight, color: COLORS.accent },
@@ -14,8 +15,13 @@ const STATUS_CONFIG = {
   cancelled: { label: '❌ Cancelled', bg: '#FFF0F0', color: COLORS.danger },
 };
 
-function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay }) {
+function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRating, onRate }) {
   const sc = STATUS_CONFIG[booking.status] || STATUS_CONFIG.upcoming;
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
   return (
     <View style={styles.card}>
       {/* Service header */}
@@ -92,13 +98,65 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay }) {
         </TouchableOpacity>
       )}
       {booking.status === 'completed' && (
-        <View style={styles.rateRow}>
-          <Text style={styles.rateLabel}>Rate this service:</Text>
-          {[1, 2, 3, 4, 5].map(n => (
-            <TouchableOpacity key={n}>
-              <Text style={{ fontSize: 22, color: COLORS.star }}>⭐</Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.completedRatingSection}>
+          {(existingRating || isSubmitted) ? (
+            <View style={styles.ratedStatus}>
+              <View style={styles.ratedHeader}>
+                <Text style={styles.ratedText}>Your Rating:</Text>
+                <View style={styles.ratedStars}>
+                  {[1, 2, 3, 4, 5].map(n => (
+                    <Text key={n} style={{ fontSize: 18, color: n <= (existingRating?.rating || selectedRating) ? COLORS.star : COLORS.textMuted }}>
+                      ★
+                    </Text>
+                  ))}
+                </View>
+              </View>
+              {(existingRating?.feedback || feedbackText) ? (
+                <Text style={styles.ratedFeedback}>"{existingRating?.feedback || feedbackText}"</Text>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.ratingForm}>
+              <Text style={styles.rateLabel}>Rate this service:</Text>
+              <View style={styles.rateStarsRow}>
+                {[1, 2, 3, 4, 5].map(n => (
+                  <TouchableOpacity key={n} onPress={() => setSelectedRating(n)}>
+                    <Text style={{ fontSize: 26, color: n <= selectedRating ? COLORS.star : COLORS.textMuted }}>
+                      {n <= selectedRating ? '★' : '☆'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              {selectedRating > 0 && (
+                <View style={styles.feedbackInputContainer}>
+                  <TextInput
+                    style={styles.feedbackInput}
+                    placeholder="Write a brief feedback (optional)..."
+                    placeholderTextColor={COLORS.textMuted}
+                    value={feedbackText}
+                    onChangeText={setFeedbackText}
+                  />
+                  <TouchableOpacity 
+                    style={styles.submitRatingBtn}
+                    disabled={submitting}
+                    onPress={async () => {
+                      setSubmitting(true);
+                      await onRate(booking.id, selectedRating, feedbackText);
+                      setSubmitting(false);
+                      setIsSubmitted(true);
+                    }}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.submitRatingBtnText}>Submit</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
         </View>
       )}
     </View>
@@ -106,13 +164,21 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay }) {
 }
 
 export default function BookingsScreen({ navigation }) {
-  const { getUpcomingBookings, getPastBookings, cancelBooking, completeBooking } = useApp();
+  const { getUpcomingBookings, getPastBookings, cancelBooking, completeBooking, rateBooking } = useApp();
   const [tab, setTab] = useState('upcoming');
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [selectedReasonOption, setSelectedReasonOption] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  const handleRateBooking = async (bookingId, rating, feedback) => {
+    try {
+      await rateBooking(bookingId, rating, feedback);
+    } catch (e) {
+      console.error("Failed to rate booking via API:", e);
+    }
+  };
 
   const upcoming = getUpcomingBookings();
   const past = getPastBookings();
@@ -210,6 +276,8 @@ export default function BookingsScreen({ navigation }) {
               onCancel={handleCancel} 
               onTrack={(booking) => navigation.navigate('TrackingScreen', { bookingId: booking.id })} 
               onCompleteAndPay={handleCompleteAndPay}
+              existingRating={b.proRating ? { rating: b.proRating.rating, feedback: b.proRating.feedback } : null}
+              onRate={handleRateBooking}
             />
           ))
         )}
@@ -337,6 +405,79 @@ const styles = StyleSheet.create({
   cancelBtnText: { color: COLORS.danger, fontWeight: '700', fontSize: 13 },
   rateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: SPACING.sm },
   rateLabel: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '600', marginRight: 4 },
+  completedRatingSection: {
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  ratedStatus: {
+    backgroundColor: COLORS.bgSoft,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  ratedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  ratedText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  ratedStars: {
+    flexDirection: 'row',
+    gap: 2,
+  },
+  ratedFeedback: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 6,
+  },
+  ratingForm: {
+    flexDirection: 'column',
+    gap: 6,
+  },
+  rateStarsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  feedbackInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+    width: '100%',
+  },
+  feedbackInput: {
+    flex: 1,
+    backgroundColor: COLORS.bgSoft,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  submitRatingBtn: {
+    backgroundColor: COLORS.accent,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  submitRatingBtnText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   empty: { alignItems: 'center', paddingVertical: 60 },
   emptyEmoji: { fontSize: 56, marginBottom: 14 },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
