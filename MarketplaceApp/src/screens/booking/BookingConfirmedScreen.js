@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
-  View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated, Alert, Platform
+  View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated, Alert, Platform, TextInput
 } from 'react-native';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 import { useApp } from '../../context/AppContext';
@@ -17,8 +17,14 @@ function ProAvatar({ name, color, size = 56 }) {
 export default function BookingConfirmedScreen({ route, navigation }) {
   const { booking: initialBooking, bookingId } = route.params || {};
   const [booking, setBooking] = useState(initialBooking || null);
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const scaleAnim = useState(new Animated.Value(0))[0];
-  const { fetchBookingById, cancelBooking } = useApp();
+  const { fetchBookingById, cancelBooking, rateBooking } = useApp();
+  const redirectTimerRef = useRef(null);
+
+  const bookingStatus = booking?.status ? booking.status.toLowerCase() : '';
 
   useEffect(() => {
     if (!booking && bookingId) {
@@ -35,9 +41,41 @@ export default function BookingConfirmedScreen({ route, navigation }) {
       toValue: 1, tension: 80, friction: 6, useNativeDriver: true,
     }).start();
 
-    if (booking.status !== 'searching' && booking.status !== 'SEARCHING') {
-      // Normal behavior: Auto-redirect to Bookings page after 2.5 seconds
-      const redirectTimer = setTimeout(() => {
+    // Check if status is searching/SEARCHING (this is for instant booking search polling)
+    if (bookingStatus === 'searching') {
+      let isCancelled = false;
+      const interval = setInterval(async () => {
+        if (isCancelled) return;
+        const updated = await fetchBookingById(booking.id);
+        const updatedStatus = updated?.status ? updated.status.toLowerCase() : '';
+        if (updated && updatedStatus !== 'searching') {
+          setBooking(updated);
+          clearInterval(interval);
+        }
+      }, 3000);
+
+      const timeout = setTimeout(async () => {
+        isCancelled = true;
+        clearInterval(interval);
+        await cancelBooking(booking.id);
+        if (Platform.OS === 'web') {
+          alert("No professional is active for now. Your request has been cancelled.");
+        } else {
+          Alert.alert("Timeout", "No professional is active for now. Your request has been cancelled.");
+        }
+        navigation.navigate('MainTabs', { screen: 'Home' });
+      }, 30000);
+
+      return () => {
+        isCancelled = true;
+        clearInterval(interval);
+        clearTimeout(timeout);
+      };
+    }
+
+    // Auto-redirect only if active (not completed)
+    if (bookingStatus === 'active' || bookingStatus === 'upcoming') {
+      redirectTimerRef.current = setTimeout(() => {
         if (Platform.OS === 'web') {
           window.location.href = '/bookings';
         } else {
@@ -46,49 +84,109 @@ export default function BookingConfirmedScreen({ route, navigation }) {
             routes: [{ name: 'MainTabs', params: { screen: 'Bookings' } }],
           });
         }
-      }, 2500);
-      return () => clearTimeout(redirectTimer);
+      }, 3000);
+      return () => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      };
+    }
+  }, [navigation, scaleAnim, booking?.id, bookingStatus]);
+
+  const handleCancel = async () => {
+    if (redirectTimerRef.current) {
+      clearTimeout(redirectTimerRef.current);
     }
     
-    let isCancelled = false;
-    
-    // For SEARCHING status, poll the backend every 3 seconds
-    const interval = setInterval(async () => {
-      if (isCancelled) return;
-      const updated = await fetchBookingById(booking.id);
-      if (updated && updated.status !== 'searching' && updated.status !== 'SEARCHING') {
-        setBooking(updated);
-        clearInterval(interval);
-        setTimeout(() => {
-          if (Platform.OS === 'web') {
-            window.location.href = '/bookings';
-          } else {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'MainTabs', params: { screen: 'Bookings' } }],
-            });
-          }
-        }, 2000);
+    const doCancel = async (reason) => {
+      try {
+        await cancelBooking(booking.id);
+        const successMessage = reason 
+          ? `Booking cancelled successfully.\nReason: ${reason}` 
+          : "Booking cancelled successfully.";
+        
+        if (Platform.OS === 'web') {
+          alert(successMessage);
+          window.location.href = '/';
+        } else {
+          Alert.alert("Cancelled", successMessage);
+          navigation.navigate('MainTabs', { screen: 'Home' });
+        }
+      } catch (err) {
+        if (Platform.OS === 'web') {
+          alert("Failed to cancel booking.");
+        } else {
+          Alert.alert("Error", "Failed to cancel booking.");
+        }
       }
-    }, 3000);
-
-    // Cancel after 30 seconds if still searching
-    const timeout = setTimeout(async () => {
-      isCancelled = true;
-      clearInterval(interval);
-      await cancelBooking(booking.id);
-      Alert.alert("Timeout", "No professional is active for now. Your request has been cancelled.");
-      navigation.navigate('MainTabs', { screen: 'Home' });
-    }, 30000);
-
-    return () => {
-      isCancelled = true;
-      clearInterval(interval);
-      clearTimeout(timeout);
     };
-  }, [navigation, scaleAnim, booking?.id]);
+
+    if (Platform.OS === 'web') {
+      const reason = window.prompt(
+        "Are you sure you want to cancel this booking?\n\nPlease enter a reason:\n- Change of mind\n- Pro taking too long\n- Booked by mistake\n- Other"
+      );
+      if (reason !== null) {
+        await doCancel(reason || "No reason provided");
+      } else {
+        // Resume redirect timer if prompt dismissed
+        if (bookingStatus === 'active' || bookingStatus === 'upcoming') {
+          redirectTimerRef.current = setTimeout(() => {
+            window.location.href = '/bookings';
+          }, 3000);
+        }
+      }
+    } else {
+      Alert.alert(
+        "Cancel Booking",
+        "Select a reason to cancel this booking:",
+        [
+          { text: "Change of mind", onPress: () => doCancel("Change of mind") },
+          { text: "Pro taking too long", onPress: () => doCancel("Pro taking too long") },
+          { text: "Booked by mistake", onPress: () => doCancel("Booked by mistake") },
+          { 
+            text: "Keep Booking", 
+            style: "cancel", 
+            onPress: () => {
+              if (bookingStatus === 'active' || bookingStatus === 'upcoming') {
+                redirectTimerRef.current = setTimeout(() => {
+                  navigation.reset({
+                    index: 0,
+                    routes: [{ name: 'MainTabs', params: { screen: 'Bookings' } }],
+                  });
+                }, 3000);
+              }
+            } 
+          }
+        ]
+      );
+    }
+  };
 
   if (!booking) return <SafeAreaView style={styles.safe}><View style={styles.container}><Text>Loading...</Text></View></SafeAreaView>;
+
+  const getHeaderInfo = () => {
+    if (bookingStatus === 'completed') {
+      return {
+        title: "Job Completed!",
+        subtitle: `Thank you! Your payment of ₹${booking.price} has been received.`
+      };
+    } else if (bookingStatus === 'active') {
+      return {
+        title: "Booking Confirmed!",
+        subtitle: booking.pro?.name 
+          ? `Your Pro (${booking.pro.name}) is on the way — arriving in ${booking.pro.eta || 'shortly'}`
+          : "A verified Pro is on the way to your location!"
+      };
+    } else {
+      const dateTimeStr = booking.scheduledDate 
+        ? `Booked for ${booking.scheduledDate} at ${booking.scheduledTime}`
+        : "Booked for right now (ASAP)";
+      return {
+        title: "Booking Confirmed!",
+        subtitle: dateTimeStr
+      };
+    }
+  };
+
+  const headerInfo = getHeaderInfo();
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -98,12 +196,8 @@ export default function BookingConfirmedScreen({ route, navigation }) {
           <Text style={styles.checkIcon}>✓</Text>
         </Animated.View>
 
-        <Text style={styles.title}>Booking Confirmed!</Text>
-        <Text style={styles.subtitle}>
-          {booking.status === 'active'
-            ? `Your Pro is on the way — arriving in ${booking.pro?.eta || 'shortly'}`
-            : `Booked for ${booking.scheduledDate || booking.date} at ${booking.scheduledTime || booking.time}`}
-        </Text>
+        <Text style={styles.title}>{headerInfo.title}</Text>
+        <Text style={styles.subtitle}>{headerInfo.subtitle}</Text>
 
         {/* Booking card */}
         <View style={styles.bookingCard}>
@@ -116,7 +210,7 @@ export default function BookingConfirmedScreen({ route, navigation }) {
                   <Text style={styles.proLabel}>Your Pro</Text>
                   <Text style={styles.proName}>{booking.pro.name}</Text>
                   <View style={styles.proRating}>
-                    <Text style={styles.ratingText}>⭐ {booking.pro.rating}</Text>
+                    <Text style={styles.ratingText}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '—'}</Text>
                     <View style={styles.verifiedBadge}>
                       <Text style={styles.verifiedText}>✅ Verified</Text>
                     </View>
@@ -159,7 +253,7 @@ export default function BookingConfirmedScreen({ route, navigation }) {
         </View>
 
         {/* ETA tracker (for instant bookings) */}
-        {booking.status === 'active' && booking.pro && (
+        {bookingStatus === 'active' && booking.pro && (
           <View style={styles.etaTracker}>
             <View style={styles.etaDot} />
             <View style={styles.etaLine} />
@@ -171,18 +265,95 @@ export default function BookingConfirmedScreen({ route, navigation }) {
           </View>
         )}
 
-          <View style={styles.actions}>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Bookings' })}>
-              <Text style={styles.primaryBtnText}>View My Bookings</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.ghostBtn}
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}>
-              <Text style={styles.ghostBtnText}>Back to Home</Text>
-            </TouchableOpacity>
+        {/* Rating option when completed */}
+        {bookingStatus === 'completed' && (
+          <View style={styles.ratingCard}>
+            {(feedbackSubmitted || booking.proRating) ? (
+              <View style={styles.feedbackSuccessContainer}>
+                <Text style={styles.feedbackSuccessEmoji}>🎉</Text>
+                <Text style={styles.feedbackSuccessTitle}>Rating Submitted!</Text>
+                <Text style={styles.feedbackSuccessSub}>Thank you for helping us improve our services.</Text>
+              </View>
+            ) : (
+              <>
+                <Text style={styles.ratingTitleText}>How was your service?</Text>
+                <Text style={styles.ratingSubtitleText}>Rate your experience with {booking.pro?.name || 'your Pro'}</Text>
+                
+                <View style={styles.starsContainer}>
+                  {[1, 2, 3, 4, 5].map(n => (
+                    <TouchableOpacity key={n} onPress={() => setSelectedRating(n)}>
+                      <Text style={{ fontSize: 36, color: n <= selectedRating ? COLORS.star : COLORS.textMuted }}>
+                        {n <= selectedRating ? '★' : '☆'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {selectedRating > 0 && (
+                  <View style={styles.feedbackInputContainer}>
+                    <TextInput
+                      style={styles.feedbackInput}
+                      placeholder="Write your feedback here (optional)..."
+                      placeholderTextColor={COLORS.textMuted}
+                      value={feedbackText}
+                      onChangeText={setFeedbackText}
+                      multiline
+                      numberOfLines={3}
+                    />
+                    <TouchableOpacity 
+                      style={styles.submitRatingBtn}
+                      onPress={async () => {
+                        await rateBooking(booking.id, selectedRating, feedbackText);
+                        setFeedbackSubmitted(true);
+                      }}
+                    >
+                      <Text style={styles.submitRatingBtnText}>Submit Feedback & Rating</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            )}
           </View>
+        )}
+
+        <View style={styles.actions}>
+          {/* Show cancel option during confirmation phase */}
+          {(bookingStatus === 'active' || bookingStatus === 'upcoming') && (
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: COLORS.danger, shadowColor: COLORS.danger }]}
+              onPress={handleCancel}>
+              <Text style={styles.primaryBtnText}>Cancel Booking</Text>
+            </TouchableOpacity>
+          )}
+          
+          <TouchableOpacity
+            style={bookingStatus === 'completed' ? styles.primaryBtn : styles.ghostBtn}
+            onPress={() => {
+              if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+              if (Platform.OS === 'web') {
+                window.location.href = '/bookings';
+              } else {
+                navigation.navigate('MainTabs', { screen: 'Bookings' });
+              }
+            }}>
+            <Text style={bookingStatus === 'completed' ? styles.primaryBtnText : styles.ghostBtnText}>
+              View My Bookings
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.ghostBtn}
+            onPress={() => {
+              if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+              if (Platform.OS === 'web') {
+                window.location.href = '/';
+              } else {
+                navigation.navigate('MainTabs', { screen: 'Home' });
+              }
+            }}>
+            <Text style={styles.ghostBtnText}>Back to Home</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -248,4 +419,28 @@ const styles = StyleSheet.create({
     padding: SPACING.md, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border,
   },
   ghostBtnText: { fontSize: 15, fontWeight: '700', color: COLORS.textSecondary },
+  ratingCard: {
+    backgroundColor: COLORS.bg, borderRadius: RADIUS.xl, padding: SPACING.lg,
+    width: '100%', borderWidth: 1, borderColor: COLORS.border, ...SHADOW.sm,
+    marginBottom: SPACING.md, alignItems: 'center'
+  },
+  ratingTitleText: { fontSize: 16, fontWeight: '900', color: COLORS.textPrimary, marginBottom: 4 },
+  ratingSubtitleText: { fontSize: 12, color: COLORS.textSecondary, marginBottom: 12 },
+  starsContainer: { flexDirection: 'row', gap: 10, marginVertical: SPACING.sm },
+  feedbackInputContainer: { width: '100%', marginTop: SPACING.sm },
+  feedbackInput: {
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
+    padding: SPACING.sm, minHeight: 60, width: '100%', color: COLORS.textPrimary,
+    fontSize: 14, textAlignVertical: 'top', backgroundColor: COLORS.bgSoft,
+    marginBottom: SPACING.sm,
+  },
+  submitRatingBtn: {
+    backgroundColor: COLORS.accent, borderRadius: RADIUS.md,
+    paddingVertical: 12, alignItems: 'center', width: '100%'
+  },
+  submitRatingBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  feedbackSuccessContainer: { alignItems: 'center', paddingVertical: SPACING.sm },
+  feedbackSuccessEmoji: { fontSize: 36, marginBottom: 6 },
+  feedbackSuccessTitle: { fontSize: 16, fontWeight: '900', color: COLORS.textPrimary },
+  feedbackSuccessSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 4, textAlign: 'center' },
 });

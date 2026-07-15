@@ -12,6 +12,8 @@ export function AppProvider({ children }) {
   const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [addresses, setAddresses] = useState([]);
+  const [walletBalance, setWalletBalance] = useState(50);
+  const [offers, setOffers] = useState([]);
 
   useEffect(() => {
     if (currentUser) {
@@ -109,17 +111,38 @@ export function AppProvider({ children }) {
   };
 
   useEffect(() => {
-    fetchCategories();
-    loadStoredUser();
+    const init = async () => {
+      const loadedCats = await fetchCategories();
+      await loadStoredUser(loadedCats);
+      await loadWalletBalance();
+      await fetchOffers();
+    };
+    init();
   }, []);
 
-  const loadStoredUser = async () => {
+  const loadStoredUser = async (loadedCats = categories) => {
     try {
       const storedUser = await AsyncStorage.getItem('@currentUser');
       if (storedUser) {
         const user = JSON.parse(storedUser);
         setCurrentUser(user);
-        fetchUserBookings(user.id);
+        
+        try {
+          const response = await fetch(`${API_BASE_URL}/auth/user/${user.id}`);
+          if (response.ok) {
+            const freshUser = await response.json();
+            setCurrentUser(freshUser);
+            await AsyncStorage.setItem('@currentUser', JSON.stringify(freshUser));
+          }
+        } catch (e) {
+          console.error("Failed to refresh user profile from backend:", e);
+        }
+
+        if (user.isAvailable !== undefined) {
+          fetchProviderBookings(user.id, loadedCats);
+        } else {
+          fetchUserBookings(user.id, loadedCats);
+        }
       }
     } catch (error) {
       console.error("Failed to load user from storage:", error);
@@ -128,18 +151,68 @@ export function AppProvider({ children }) {
     }
   };
 
+  const fetchOffers = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers`);
+      if (response.ok) {
+        const data = await response.json();
+        setOffers(data);
+        return data;
+      }
+    } catch (error) {
+      console.error("Failed to fetch offers:", error);
+    }
+    return [];
+  };
+
+  const addOffer = async (text) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (response.ok) {
+        await fetchOffers();
+        return { success: true };
+      }
+    } catch (error) {
+      console.error("Failed to add offer:", error);
+      return { success: false, error: error.message };
+    }
+    return { success: false, error: "Failed to add offer" };
+  };
+
+  const deleteOffer = async (id) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/offers/${id}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        await fetchOffers();
+        return { success: true };
+      }
+    } catch (error) {
+      console.error("Failed to delete offer:", error);
+      return { success: false, error: error.message };
+    }
+    return { success: false, error: "Failed to delete offer" };
+  };
+
   const fetchCategories = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/categories`);
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
+        return data;
       }
     } catch (error) {
       console.error("Failed to fetch categories:", error);
     } finally {
       setIsCategoriesLoading(false);
     }
+    return [];
   };
 
   // --- Auth ---
@@ -472,12 +545,21 @@ export function AppProvider({ children }) {
           ...b,
           status: b.status.toLowerCase(),
           // we need to look up category details for rendering
-          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
-          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
-          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+          categoryIcon: cats.find(c => c.id == b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id == b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id == b.categoryId)?.services.find(s => s.id == b.serviceId)?.name || b.categoryId
         }));
         setBookings(mappedData);
-        const active = mappedData.find(b => b.status === 'active' || b.status === 'searching');
+        const active = mappedData.find(b => {
+          if (b.status === 'searching') {
+            if (b.createdAt) {
+              const ageMs = Date.now() - new Date(b.createdAt).getTime();
+              return ageMs < 3 * 60 * 1000; // 3 minutes expiration limit
+            }
+            return false;
+          }
+          return b.status === 'active' || b.status === 'in_progress';
+        });
         setActiveBooking(active || null);
       }
     } catch (error) {
@@ -493,9 +575,9 @@ export function AppProvider({ children }) {
         const mappedData = data.map(b => ({
           ...b,
           status: b.status.toLowerCase(),
-          categoryIcon: cats.find(c => c.id === b.categoryId)?.icon || '🔧',
-          categoryColor: cats.find(c => c.id === b.categoryId)?.color || '#339AF0',
-          serviceName: cats.find(c => c.id === b.categoryId)?.services.find(s => s.id === b.serviceId)?.name || b.categoryId
+          categoryIcon: cats.find(c => c.id == b.categoryId)?.icon || '🔧',
+          categoryColor: cats.find(c => c.id == b.categoryId)?.color || '#339AF0',
+          serviceName: cats.find(c => c.id == b.categoryId)?.services.find(s => s.id == b.serviceId)?.name || b.categoryId
         }));
         setBookings(mappedData);
       }
@@ -569,6 +651,26 @@ export function AppProvider({ children }) {
         }
       }
     } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const rateBooking = async (bookingId, rating, feedback) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/bookings/${bookingId}/rate?rating=${rating}&feedback=${encodeURIComponent(feedback || '')}`, {
+        method: 'POST'
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (currentUser) {
+          fetchUserBookings(currentUser.id, categories);
+        }
+        return { success: true, booking: data };
+      } else {
+        return { success: false, error: 'Failed to submit rating' };
+      }
+    } catch (error) {
+      console.error("Failed to rate booking:", error);
       return { success: false, error: error.message };
     }
   };
@@ -651,6 +753,9 @@ export function AppProvider({ children }) {
       notes
     };
 
+    console.log("createBooking received params:", { category, service, scheduledDate, scheduledTime, duration, address, notes });
+    console.log("createBooking generated payload:", payload);
+
     try {
       const response = await fetch(`${API_BASE_URL}/bookings`, {
         method: 'POST',
@@ -658,11 +763,22 @@ export function AppProvider({ children }) {
         body: JSON.stringify(payload),
       });
 
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Booking server error response:", errorText);
+        throw new Error(errorText || `Server returned status ${response.status}`);
+      }
+
       const newBooking = await response.json();
+
+      if (!newBooking || !newBooking.status) {
+        console.error("Invalid booking response:", newBooking);
+        throw new Error("Invalid response: Booking status is missing");
+      }
 
       const enhancedBooking = {
         ...newBooking,
-        status: newBooking.status.toLowerCase(),
+        status: String(newBooking.status).toLowerCase(),
         categoryIcon: category.icon,
         categoryColor: category.color,
         serviceName: service.name,
@@ -760,6 +876,47 @@ export function AppProvider({ children }) {
     }
   };
 
+  const updateCustomerProfile = async (profileData) => {
+    if (!currentUser) return { success: false, error: 'Not authenticated' };
+    try {
+      const updatedUser = {
+        ...currentUser,
+        name: `${profileData.firstName} ${profileData.lastName}`.trim(),
+        phone: profileData.phone,
+        email: profileData.email,
+      };
+      setCurrentUser(updatedUser);
+      await AsyncStorage.setItem('@currentUser', JSON.stringify(updatedUser));
+      return { success: true, user: updatedUser };
+    } catch (e) {
+      console.error("Failed to update profile:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const loadWalletBalance = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('@walletBalance');
+      if (stored) {
+        setWalletBalance(parseFloat(stored));
+      }
+    } catch (e) {
+      console.error("Failed to load wallet balance:", e);
+    }
+  };
+
+  const addToWallet = async (amount) => {
+    try {
+      const newBalance = walletBalance + parseFloat(amount);
+      setWalletBalance(newBalance);
+      await AsyncStorage.setItem('@walletBalance', newBalance.toString());
+      return { success: true, balance: newBalance };
+    } catch (e) {
+      console.error("Failed to add to wallet:", e);
+      return { success: false, error: e.message };
+    }
+  };
+
   const verifyBookingOTP = async (email, otp, latitude = null, longitude = null, name = null) => {
     try {
       const payload = { email, otp };
@@ -790,7 +947,7 @@ export function AppProvider({ children }) {
   };
 
   // Helper getters
-  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'searching');
+  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'in_progress');
   const getPastBookings = () => bookings.filter(b => b.status === 'completed' || b.status === 'cancelled');
 
   return (
@@ -800,14 +957,16 @@ export function AppProvider({ children }) {
       registerPendingProvider, fetchPendingProviders, approveProvider, rejectProvider, softDeleteProvider, suspendProvider, activateProvider, addCategoryMapping, fetchCategoryMappings, deleteCategoryMapping,
       registerCustomer,
       fetchAvailableBookings, acceptBooking, fetchBookingById,
-      bookings, activeBooking,
+      bookings, activeBooking, fetchUserBookings,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
-      startBooking, completeBooking, updateProviderProfile,
+      startBooking, completeBooking, updateProviderProfile, rateBooking,
       getUpcomingBookings, getPastBookings,
       categories, isCategoriesLoading, fetchCategories,
       deleteCategory, deleteService,
       addresses, addOrUpdateAddress, deleteAddress,
-      updateProfilePic
+      updateProfilePic, updateCustomerProfile,
+      walletBalance, addToWallet,
+      offers, addOffer, deleteOffer
     }}>
       {children}
     </AppContext.Provider>

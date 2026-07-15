@@ -28,6 +28,7 @@ export default function LoginScreen({ navigation }) {
 
   const fillDemo = (role) => {
     if (role === 'provider') { setEmail('marco@example.com'); setPassword('123456'); }
+    else if (role === 'admin') { setEmail('admin@example.com'); setPassword('123456'); }
     else { setEmail('rahul@example.com'); setPassword('123456'); }
   };
 
@@ -87,6 +88,9 @@ export default function LoginScreen({ navigation }) {
               </TouchableOpacity>
               <TouchableOpacity style={styles.demoBtn} onPress={() => fillDemo('client')}>
                 <Text style={styles.demoBtnText}>Client</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.demoBtn} onPress={() => fillDemo('admin')}>
+                <Text style={styles.demoBtnText}>Admin</Text>
               </TouchableOpacity>
             </View>
           </View>
