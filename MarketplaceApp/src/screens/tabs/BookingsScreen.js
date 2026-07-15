@@ -22,16 +22,48 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const getFormattedDateTime = () => {
+    if (booking.date && booking.time) {
+      return `${booking.date} · ${booking.time}`;
+    }
+    if (booking.scheduledDate && booking.scheduledTime) {
+      return `${booking.scheduledDate} · ${booking.scheduledTime}`;
+    }
+    if (booking.createdAt) {
+      try {
+        const dateObj = new Date(booking.createdAt);
+        if (!isNaN(dateObj.getTime())) {
+          const dateStr = dateObj.toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          });
+          const timeStr = dateObj.toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+          });
+          return `${dateStr} · ${timeStr}`;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return 'Instant Booking · ASAP';
+  };
+
   return (
     <View style={styles.card}>
       {/* Service header */}
       <View style={styles.cardHeader}>
-        <View style={[styles.cardIcon, { backgroundColor: booking.categoryColor + '20' }]}>
-          <Text style={{ fontSize: 26 }}>{booking.categoryIcon}</Text>
+        <View style={[styles.cardIcon, { backgroundColor: (booking.categoryColor || '#339AF0') + '20' }]}>
+          <Text style={{ fontSize: 26 }}>{booking.categoryIcon || '🔧'}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardService} numberOfLines={1}>{booking.serviceName}</Text>
-          <Text style={styles.cardDate}>{booking.date} · {booking.time}</Text>
+          <Text style={styles.cardService} numberOfLines={1}>
+            {booking.serviceName || 'General Service Request'}
+          </Text>
+          <Text style={styles.cardDate}>{getFormattedDateTime()}</Text>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: sc.bg }]}>
           <Text style={[styles.statusText, { color: sc.color }]}>{sc.label}</Text>
@@ -52,7 +84,9 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
             <Text style={styles.proName}>{booking.pro.name}</Text>
             <Text style={styles.proRating}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '—'} · Verified Pro</Text>
           </View>
-          <Text style={styles.price}>₹{booking.price}</Text>
+          <Text style={styles.price}>
+            {booking.price !== null && booking.price !== undefined ? `₹${booking.price}` : 'Price Pending'}
+          </Text>
         </View>
       ) : (
         <View style={styles.proRow}>
@@ -63,7 +97,9 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
             <Text style={styles.proName}>No Professional Assigned</Text>
             <Text style={styles.proRating}>Service was not started</Text>
           </View>
-          <Text style={styles.price}>₹{booking.price}</Text>
+          <Text style={styles.price}>
+            {booking.price !== null && booking.price !== undefined ? `₹${booking.price}` : 'Price Pending'}
+          </Text>
         </View>
       )}
 
@@ -164,13 +200,30 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
 }
 
 export default function BookingsScreen({ navigation }) {
-  const { getUpcomingBookings, getPastBookings, cancelBooking, completeBooking, rateBooking } = useApp();
+  const { getUpcomingBookings, getPastBookings, cancelBooking, completeBooking, rateBooking, fetchUserBookings, currentUser } = useApp();
   const [tab, setTab] = useState('upcoming');
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [selectedReasonOption, setSelectedReasonOption] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  const upcoming = getUpcomingBookings();
+  const past = getPastBookings();
+
+  useEffect(() => {
+    if (!currentUser) return;
+    
+    // Check if there are bookings in progress/active/searching/upcoming
+    const hasActiveBookings = upcoming.length > 0;
+    if (!hasActiveBookings) return;
+
+    const interval = setInterval(() => {
+      fetchUserBookings(currentUser.id);
+    }, 4000); // Poll every 4 seconds
+
+    return () => clearInterval(interval);
+  }, [currentUser, upcoming.length]);
 
   const handleRateBooking = async (bookingId, rating, feedback) => {
     try {
@@ -180,8 +233,6 @@ export default function BookingsScreen({ navigation }) {
     }
   };
 
-  const upcoming = getUpcomingBookings();
-  const past = getPastBookings();
   const data = tab === 'upcoming' ? upcoming : past;
 
   const handleCancel = (booking) => {

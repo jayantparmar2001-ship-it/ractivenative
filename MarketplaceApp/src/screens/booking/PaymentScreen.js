@@ -12,7 +12,7 @@ export default function PaymentScreen({ route, navigation }) {
   const { bookingId, booking: initialBooking, type, amount } = route.params || {};
   const [booking, setBooking] = useState(initialBooking || null);
   const [processing, setProcessing] = useState(false);
-  const { fetchBookingById, addToWallet } = useApp();
+  const { fetchBookingById, addToWallet, walletBalance } = useApp();
 
   // Payment States
   const [selectedMethod, setSelectedMethod] = useState('card'); // 'card', 'upi', 'netbanking'
@@ -132,6 +132,9 @@ export default function PaymentScreen({ route, navigation }) {
           }
           navigation.navigate('GharSevaWallet');
         } else if (booking) {
+          if (selectedMethod === 'wallet') {
+            await addToWallet(-amountToPay);
+          }
           navigation.replace('BookingConfirmed', { bookingId: booking.id });
         }
       } catch (err) {
@@ -174,6 +177,14 @@ export default function PaymentScreen({ route, navigation }) {
             >
               <Text style={[styles.tabText, selectedMethod === 'netbanking' && styles.tabTextActive]}>🏛️ Netbanking</Text>
             </TouchableOpacity>
+            {!isWallet && (
+              <TouchableOpacity 
+                style={[styles.tabBtn, selectedMethod === 'wallet' && styles.tabBtnActive]} 
+                onPress={() => setSelectedMethod('wallet')}
+              >
+                <Text style={[styles.tabText, selectedMethod === 'wallet' && styles.tabTextActive]}>👛 Wallet</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Card Form & 3D Preview */}
@@ -385,15 +396,46 @@ export default function PaymentScreen({ route, navigation }) {
             </View>
           )}
 
+          {/* Wallet Balance Info Card */}
+          {selectedMethod === 'wallet' && (
+            <View style={styles.walletCard}>
+              <Text style={styles.walletTitle}>GharSeva Pay (Wallet)</Text>
+              <View style={styles.walletRow}>
+                <Text style={styles.walletLabel}>Available Balance:</Text>
+                <Text style={styles.walletValue}>₹{walletBalance.toFixed(2)}</Text>
+              </View>
+              <View style={styles.walletRow}>
+                <Text style={styles.walletLabel}>Amount to Deduct:</Text>
+                <Text style={[styles.walletValue, { color: COLORS.danger }]}>- ₹{amountToPay.toFixed(2)}</Text>
+              </View>
+              <View style={styles.walletDivider} />
+              {walletBalance >= amountToPay ? (
+                <View style={styles.walletRow}>
+                  <Text style={styles.walletLabel}>New Balance:</Text>
+                  <Text style={[styles.walletValue, { color: COLORS.success }]}>
+                    ₹{(walletBalance - amountToPay).toFixed(2)}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.insufficientContainer}>
+                  <Text style={styles.insufficientText}>
+                    ⚠️ Insufficient funds in your GharSeva Wallet. Please top up your wallet or choose another payment method.
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
           {/* Secure Checkout Pay Button */}
           <TouchableOpacity 
             style={[
               styles.payBtn,
               ((selectedMethod === 'upi' && !selectedUpiApp && !upiId.trim()) ||
-              (selectedMethod === 'netbanking' && !selectedBank)) && styles.payBtnDisabled
+              (selectedMethod === 'netbanking' && !selectedBank) ||
+              (selectedMethod === 'wallet' && walletBalance < amountToPay)) && styles.payBtnDisabled
             ]} 
             onPress={handlePay} 
-            disabled={processing}
+            disabled={processing || (selectedMethod === 'wallet' && walletBalance < amountToPay)}
           >
             {processing ? (
               <ActivityIndicator color="#fff" />
@@ -636,4 +678,57 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   payBtnText: { color: '#ffffff', fontSize: 16, fontFamily: 'Outfit_700Bold', fontWeight: '900' },
+  walletCard: {
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+    marginTop: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  walletTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 12,
+  },
+  walletRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  walletLabel: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  walletValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  walletDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 10,
+  },
+  insufficientContainer: {
+    backgroundColor: '#FFF0F0',
+    borderRadius: RADIUS.md,
+    padding: 10,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: COLORS.danger + '20',
+  },
+  insufficientText: {
+    fontSize: 12,
+    color: COLORS.danger,
+    lineHeight: 16,
+  },
 });

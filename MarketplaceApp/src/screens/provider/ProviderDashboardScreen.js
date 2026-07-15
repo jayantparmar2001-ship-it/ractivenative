@@ -41,6 +41,7 @@ export default function ProviderDashboardScreen({ navigation }) {
   const [isAccepting, setIsAccepting] = useState(false);
   const [incomingJob, setIncomingJob] = useState(null);
   const [alertModalVisible, setAlertModalVisible] = useState(false);
+  const [declinedJobs, setDeclinedJobs] = useState({});
 
   // Tab state: 'jobs' | 'profile' | 'history'
   const [activeTab, setActiveTab] = useState('jobs');
@@ -75,13 +76,24 @@ export default function ProviderDashboardScreen({ navigation }) {
         if (alertModalVisible || isAccepting || otpModalVisible) return;
         const available = await fetchAvailableBookings(currentUser.id);
         if (available && available.length > 0) {
-          setIncomingJob(available[0]);
-          setAlertModalVisible(true);
+          const freshJob = available.find(job => {
+            const declineTime = declinedJobs[job.id];
+            if (!declineTime) return true;
+            if (job.createdAt) {
+              const jobTime = new Date(job.createdAt).getTime();
+              return jobTime > declineTime;
+            }
+            return false;
+          });
+          if (freshJob) {
+            setIncomingJob(freshJob);
+            setAlertModalVisible(true);
+          }
         }
       }, 5000);
     }
     return () => clearInterval(interval);
-  }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible]);
+  }, [currentUser?.isAvailable, currentUser?.isApproved, alertModalVisible, isAccepting, otpModalVisible, declinedJobs]);
 
   // Auto-dismiss job alert popup if job becomes unavailable (e.g. timeout / cancelled)
   useEffect(() => {
@@ -169,6 +181,9 @@ export default function ProviderDashboardScreen({ navigation }) {
   };
 
   const handleDeclineJob = () => {
+    if (incomingJob) {
+      setDeclinedJobs(prev => ({ ...prev, [incomingJob.id]: Date.now() }));
+    }
     setAlertModalVisible(false);
     setIncomingJob(null);
   };
@@ -204,35 +219,11 @@ export default function ProviderDashboardScreen({ navigation }) {
   };
 
   const handleCompleteJob = async (jobId) => {
-    if (Platform.OS === 'web') {
-      const confirmed = window.confirm("Are you sure you want to mark this job as completed?");
-      if (confirmed) {
-        const result = await completeBooking(jobId, currentUser.id);
-        if (result.success) {
-          showAlert("Success", "Job completed successfully!");
-        } else {
-          showAlert("Error", result.error);
-        }
-      }
+    const result = await completeBooking(jobId, currentUser.id);
+    if (result.success) {
+      showAlert("Success", "Job completed successfully!");
     } else {
-      Alert.alert(
-        "Complete Job",
-        "Are you sure you want to mark this job as completed?",
-        [
-          { text: "Cancel", style: "cancel" },
-          { 
-            text: "Complete", 
-            onPress: async () => {
-              const result = await completeBooking(jobId, currentUser.id);
-              if (result.success) {
-                showAlert("Success", "Job completed successfully!");
-              } else {
-                showAlert("Error", result.error);
-              }
-            }
-          }
-        ]
-      );
+      showAlert("Error", result.error);
     }
   };
 

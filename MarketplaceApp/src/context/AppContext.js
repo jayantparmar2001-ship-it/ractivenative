@@ -454,7 +454,16 @@ export function AppProvider({ children }) {
           serviceName: cats.find(c => c.id == b.categoryId)?.services.find(s => s.id == b.serviceId)?.name || b.categoryId
         }));
         setBookings(mappedData);
-        const active = mappedData.find(b => b.status === 'active' || b.status === 'searching' || b.status === 'in_progress');
+        const active = mappedData.find(b => {
+          if (b.status === 'searching') {
+            if (b.createdAt) {
+              const ageMs = Date.now() - new Date(b.createdAt).getTime();
+              return ageMs < 3 * 60 * 1000; // 3 minutes expiration limit
+            }
+            return false;
+          }
+          return b.status === 'active' || b.status === 'in_progress';
+        });
         setActiveBooking(active || null);
       }
     } catch (error) {
@@ -842,7 +851,7 @@ export function AppProvider({ children }) {
   };
 
   // Helper getters
-  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'searching' || b.status === 'in_progress');
+  const getUpcomingBookings = () => bookings.filter(b => b.status === 'upcoming' || b.status === 'active' || b.status === 'in_progress');
   const getPastBookings = () => bookings.filter(b => b.status === 'completed' || b.status === 'cancelled');
 
   return (
@@ -852,7 +861,7 @@ export function AppProvider({ children }) {
       registerPendingProvider, fetchPendingProviders, approveProvider, rejectProvider,
       registerCustomer,
       fetchAvailableBookings, acceptBooking, fetchBookingById,
-      bookings, activeBooking,
+      bookings, activeBooking, fetchUserBookings,
       createBooking, cancelBooking, requestBookingOTP, verifyBookingOTP,
       startBooking, completeBooking, updateProviderProfile, rateBooking,
       getUpcomingBookings, getPastBookings,

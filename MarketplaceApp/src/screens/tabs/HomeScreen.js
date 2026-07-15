@@ -139,11 +139,27 @@ function HomeScreenContent({ navigation }) {
 
         {/* Active booking banner */}
         {activeBooking && (
-          <TouchableOpacity style={styles.activeBanner} onPress={() => navigation.navigate('Bookings')}>
-            <View style={styles.activePulse} />
+          <TouchableOpacity 
+            style={styles.activeBanner} 
+            onPress={() => activeBooking.status === 'searching' 
+              ? navigation.navigate('SearchingPro', { bookingId: activeBooking.id }) 
+              : navigation.navigate('Bookings')
+            }
+          >
+            <View style={[styles.activePulse, activeBooking.status === 'searching' && { backgroundColor: COLORS.warning }]} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.activeBannerTitle}>{activeBooking.serviceName} is arriving soon</Text>
-              <Text style={styles.activeBannerSub}>Professional is on the way • ETA 10 mins</Text>
+              <Text style={styles.activeBannerTitle}>
+                {activeBooking.status === 'searching' 
+                  ? 'Finding a professional for you...' 
+                  : `${activeBooking.serviceName || 'Service'} is arriving soon`
+                }
+              </Text>
+              <Text style={styles.activeBannerSub}>
+                {activeBooking.status === 'searching'
+                  ? 'Broadcasting your request to nearby pros...'
+                  : `${activeBooking.pro?.name || 'Professional'} is on the way • ETA 10 mins`
+                }
+              </Text>
             </View>
             <Text style={styles.activeBannerArrow}>→</Text>
           </TouchableOpacity>

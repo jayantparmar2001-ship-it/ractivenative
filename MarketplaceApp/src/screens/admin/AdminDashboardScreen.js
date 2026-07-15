@@ -322,42 +322,57 @@ export default function AdminDashboardScreen({ route, navigation }) {
                     {cat.services && cat.services.map((srv) => {
                       const isSrvMenuOpen = activeMenuId === srv.id && activeMenuType === 'service';
                       return (
-                        <View key={srv.id} style={[styles.serviceRow, isSrvMenuOpen && { zIndex: 100 }]}>
-                          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                        <View key={srv.id} style={[styles.serviceRowContainer, isSrvMenuOpen && { zIndex: 100 }]}>
+                          <View style={styles.serviceMainRow}>
                             <Text style={styles.serviceName}>{srv.name}</Text>
-                          </View>
-                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
-                            <View style={{ position: 'relative', zIndex: 10 }}>
-                              <TouchableOpacity onPress={() => toggleMenu('service', srv.id)} style={styles.dotsServiceBtn}>
-                                <Text style={styles.dotsIconSmall}>⋮</Text>
-                              </TouchableOpacity>
-                              {isSrvMenuOpen && (
-                                <View style={styles.dropdownMenu}>
-                                  <TouchableOpacity 
-                                    style={styles.dropdownItem} 
-                                    onPress={() => {
-                                      setActiveMenuId(null);
-                                      setActiveMenuType(null);
-                                      navigation.navigate('CreateService', { service: srv });
-                                    }}
-                                  >
-                                    <Text style={styles.dropdownText}>✏️ Edit</Text>
-                                  </TouchableOpacity>
-                                  <TouchableOpacity 
-                                    style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
-                                    onPress={() => {
-                                      setActiveMenuId(null);
-                                      setActiveMenuType(null);
-                                      confirmDeleteService(srv);
-                                    }}
-                                  >
-                                    <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
-                                  </TouchableOpacity>
-                                </View>
-                              )}
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
+                              <View style={{ position: 'relative', zIndex: 10 }}>
+                                <TouchableOpacity onPress={() => toggleMenu('service', srv.id)} style={styles.dotsServiceBtn}>
+                                  <Text style={styles.dotsIconSmall}>⋮</Text>
+                                </TouchableOpacity>
+                                {isSrvMenuOpen && (
+                                  <View style={styles.dropdownMenu}>
+                                    <TouchableOpacity 
+                                      style={styles.dropdownItem} 
+                                      onPress={() => {
+                                        setActiveMenuId(null);
+                                        setActiveMenuType(null);
+                                        navigation.navigate('CreateService', { service: srv });
+                                      }}
+                                    >
+                                      <Text style={styles.dropdownText}>✏️ Edit</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity 
+                                      style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
+                                      onPress={() => {
+                                        setActiveMenuId(null);
+                                        setActiveMenuType(null);
+                                        confirmDeleteService(srv);
+                                      }}
+                                    >
+                                      <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                )}
+                              </View>
                             </View>
                           </View>
+
+                          {/* Image Gallery Row */}
+                          {srv.images && srv.images.length > 0 ? (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.serviceGallery}>
+                              {srv.images.map((img, idx) => (
+                                <Image 
+                                  key={idx}
+                                  source={{ uri: img }} 
+                                  style={styles.galleryImage} 
+                                />
+                              ))}
+                            </ScrollView>
+                          ) : (
+                            <Text style={styles.noImagesText}>No images uploaded</Text>
+                          )}
                         </View>
                       );
                     })}
@@ -469,8 +484,37 @@ const styles = StyleSheet.create({
   badgeTextPopular: { color: COLORS.danger },
   serviceList: { backgroundColor: COLORS.bgSoft, borderRadius: RADIUS.sm, padding: SPACING.sm },
   serviceHeader: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary, marginBottom: 8 },
-  serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  serviceRowContainer: {
+    backgroundColor: '#fff',
+    borderRadius: RADIUS.md,
+    padding: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  serviceMainRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   serviceName: { fontSize: 13, color: COLORS.textPrimary },
+  serviceGallery: {
+    marginTop: 8,
+    flexDirection: 'row',
+  },
+  galleryImage: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.xs,
+    marginRight: 6,
+    backgroundColor: COLORS.bgSoft,
+  },
+  noImagesText: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
   servicePrice: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginRight: 8 },
   dotsBtn: { paddingHorizontal: 12, paddingVertical: 6, marginLeft: 8 },
   dotsIcon: { fontSize: 22, fontWeight: '900', color: COLORS.textSecondary },
