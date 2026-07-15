@@ -44,7 +44,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
   }, [categories]);
 
   useEffect(() => {
-    fetchCategories();
+    fetchCategories(true);
   }, []);
 
   const toggleExpand = (catId) => {
@@ -134,7 +134,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
       if (!response.ok) throw new Error(isEdit ? 'Failed to update category' : 'Failed to create category');
       
-      await fetchCategories();
+      await fetchCategories(true);
       setCatModalVisible(false);
     } catch (e) {
       Alert.alert('Error', e.message);
@@ -171,7 +171,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
       if (!response.ok) throw new Error(isEdit ? 'Failed to update service' : 'Failed to create service');
 
-      await fetchCategories();
+      await fetchCategories(true);
       setSrvModalVisible(false);
     } catch (e) {
       Alert.alert('Error', e.message);
@@ -216,7 +216,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
       });
 
       if (!response.ok) throw new Error('Failed to update active state');
-      await fetchCategories();
+      await fetchCategories(true);
     } catch (e) {
       // Revert if error
       setLocalCategories(categories);
@@ -263,7 +263,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
       });
 
       if (!response.ok) throw new Error('Failed to update active state');
-      await fetchCategories();
+      await fetchCategories(true);
     } catch (e) {
       // Revert if error
       setLocalCategories(categories);

@@ -199,9 +199,9 @@ export function AppProvider({ children }) {
     return { success: false, error: "Failed to delete offer" };
   };
 
-  const fetchCategories = async () => {
+  const fetchCategories = async (all = false) => {
     try {
-      const response = await fetch(`${API_BASE_URL}/categories`);
+      const response = await fetch(`${API_BASE_URL}/categories${all ? '?all=true' : ''}`);
       if (response.ok) {
         const data = await response.json();
         setCategories(data);
