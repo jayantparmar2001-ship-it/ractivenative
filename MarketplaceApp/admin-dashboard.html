@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ServiceHub · Admin Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  .fade-in { animation: fadeIn .18s ease-out; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(4px);} to { opacity:1; transform:none; } }
+  .slide-in { animation: slideIn .25s ease-out; }
+  @keyframes slideIn { from { transform: translateX(100%);} to { transform: translateX(0);} }
+  .line-clamp-1 { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+  .kanban-col::-webkit-scrollbar { width:6px; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+<div class="flex min-h-screen">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside id="sidebar" class="h-screen sticky top-0 flex flex-col bg-white border-r border-slate-200 transition-all duration-200 flex-shrink-0 w-64">
+    <div class="h-16 flex items-center px-4 border-b border-slate-200 flex-shrink-0">
+      <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold flex-shrink-0">S</div>
+      <span id="brandName" class="ml-2.5 font-semibold text-slate-900 tracking-tight">ServiceHub</span>
+    </div>
+    <nav id="navList" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto"></nav>
+    <div class="p-3 border-t border-slate-200">
+      <button id="collapseBtn" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-500 hover:bg-slate-50">
+        <i data-lucide="chevron-left" class="h-4 w-4"></i> <span id="collapseLabel">Collapse</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- ================= HEADER ================= -->
+    <header class="h-16 sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center px-6 gap-4">
+      <div id="breadcrumbs" class="hidden md:flex items-center gap-1.5 text-sm text-slate-400 min-w-[200px]"></div>
+      <div class="flex-1 max-w-md ml-auto relative">
+        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+        <input placeholder="Search users, pros, jobs…" class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-400" />
+      </div>
+      <div class="relative">
+        <button data-action="toggle-notif" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 relative">
+          <i data-lucide="bell" class="h-4 w-4"></i>
+          <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+        </button>
+        <div id="notifDropdown" class="hidden absolute right-0 z-20 mt-2 w-80 rounded-xl bg-white border border-slate-200 shadow-lg overflow-hidden fade-in">
+          <div class="px-4 py-3 border-b border-slate-100 font-semibold text-sm text-slate-800">Notifications</div>
+          <div id="notifList" class="max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+        </div>
+      </div>
+      <div class="relative">
+        <button data-action="toggle-profile" class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg hover:bg-slate-100">
+          <img src="https://i.pravatar.cc/150?img=12" class="h-8 w-8 rounded-full object-cover ring-1 ring-black/5" />
+          <div class="hidden sm:block text-left">
+            <p class="text-sm font-medium text-slate-800 leading-tight">Alex Morgan</p>
+            <p class="text-xs text-slate-400 leading-tight">Super Admin</p>
+          </div>
+          <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-slate-400"></i>
+        </button>
+        <div id="profileDropdown" class="hidden absolute right-0 z-20 mt-2 w-52 rounded-xl bg-white border border-slate-200 shadow-lg py-1 fade-in">
+          <button data-action="toast" data-msg="Opened profile settings" data-type="info" class="flex w-full items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50"><i data-lucide="user-circle" class="h-4 w-4"></i> My Profile</button>
+          <button data-action="toast" data-msg="Opened settings" data-type="info" class="flex w-full items-center gap-2 px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50"><i data-lucide="settings" class="h-4 w-4"></i> Settings</button>
+          <div class="my-1 border-t border-slate-100"></div>
+          <button data-action="toast" data-msg="Signed out" data-type="info" class="flex w-full items-center gap-2 px-3.5 py-2 text-sm text-rose-600 hover:bg-slate-50"><i data-lucide="log-out" class="h-4 w-4"></i> Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="p-6 flex-1">
+      <section id="view-dashboard" class="space-y-6"></section>
+      <section id="view-users" class="hidden"></section>
+      <section id="view-pros" class="hidden"></section>
+      <section id="view-jobs" class="hidden"></section>
+      <section id="view-categories" class="hidden"></section>
+      <section id="view-support" class="hidden"></section>
+    </main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="drawerRoot"></div>
+<div id="toastRoot" class="fixed bottom-5 right-5 z-[100] space-y-2 w-72"></div>
+
+<script>
+/* ============================================================
+   MOCK DATA
+============================================================ */
+function seededRandom(seed){ let s=seed%2147483647; if(s<=0)s+=2147483646; return ()=>{ s=(s*16807)%2147483647; return (s-1)/2147483646; }; }
+const FIRST_NAMES=["Olivia","Liam","Emma","Noah","Ava","Ethan","Sophia","Mason","Isabella","Lucas","Mia","James","Amelia","Benjamin","Harper","Elijah","Evelyn","Logan","Abigail","Alexander","Emily","Michael","Charlotte","Daniel","Aria","Henry","Ella","Jackson","Scarlett","Sebastian"];
+const LAST_NAMES=["Johnson","Williams","Brown","Jones","Garcia","Miller","Davis","Rodriguez","Martinez","Hernandez","Lopez","Wilson","Anderson","Thomas","Taylor","Moore","Jackson","Martin","Lee","Perez","Thompson","White","Harris","Sanchez","Clark","Ramirez","Lewis","Robinson"];
+function makeName(rnd){ return `${FIRST_NAMES[Math.floor(rnd()*FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(rnd()*LAST_NAMES.length)]}`; }
+function initials(name){ return name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase(); }
+const AVATAR_COLORS=["bg-indigo-100 text-indigo-700","bg-violet-100 text-violet-700","bg-blue-100 text-blue-700","bg-emerald-100 text-emerald-700","bg-amber-100 text-amber-700","bg-rose-100 text-rose-700","bg-cyan-100 text-cyan-700","bg-fuchsia-100 text-fuchsia-700"];
+function colorFor(str){ let h=0; for(let i=0;i<str.length;i++) h=(h*31+str.charCodeAt(i))%AVATAR_COLORS.length; return AVATAR_COLORS[h]; }
+function fmtDate(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}); }
+function fmtMoney(n){ return "$"+n.toLocaleString(); }
+
+const CATEGORY_TREE=[
+  {name:"Home Cleaning",icon:"🧹",subs:["Deep Cleaning","Move-in / Move-out Cleaning","Carpet & Upholstery"]},
+  {name:"Plumbing",icon:"🔧",subs:["Leak Repair","Pipe Installation","Drain Cleaning"]},
+  {name:"Electrical",icon:"💡",subs:["Wiring","Lighting Installation","Panel Upgrade"]},
+  {name:"Painting",icon:"🎨",subs:["Interior Painting","Exterior Painting"]},
+  {name:"Moving & Packing",icon:"📦",subs:["Local Moving","Packing Services"]},
+  {name:"Gardening",icon:"🌿",subs:["Lawn Mowing","Landscaping"]},
+  {name:"Appliance Repair",icon:"🛠️",subs:["Refrigerator Repair","Washer / Dryer Repair"]},
+  {name:"Pest Control",icon:"🐜",subs:["Termite Treatment","General Pest Control"]},
+];
+
+function generateData(){
+  const rnd=seededRandom(42);
+  const users=Array.from({length:32},(_,i)=>{
+    const name=makeName(rnd);
+    const joined=new Date(2024,Math.floor(rnd()*18),Math.floor(rnd()*27)+1);
+    return { id:`U-${1000+i}`, name, email:`${name.toLowerCase().replace(" ",".")}@mail.com`,
+      phone:`+1 (${300+Math.floor(rnd()*600)}) 555-${1000+Math.floor(rnd()*8999)}`, joined,
+      status: rnd()>0.88?"Banned":"Active", photo: rnd()>0.4?`https://i.pravatar.cc/150?img=${(i%70)+1}`:null,
+      bookings: Math.floor(rnd()*20) };
+  });
+  const pros=Array.from({length:26},(_,i)=>{
+    const name=makeName(rnd); const cat=CATEGORY_TREE[Math.floor(rnd()*CATEGORY_TREE.length)];
+    const joined=new Date(2024,Math.floor(rnd()*18),Math.floor(rnd()*27)+1);
+    return { id:`P-${2000+i}`, name, email:`${name.toLowerCase().replace(" ",".")}@pro.com`,
+      phone:`+1 (${300+Math.floor(rnd()*600)}) 555-${1000+Math.floor(rnd()*8999)}`, category:cat.name, icon:cat.icon, joined,
+      rating: 3+rnd()*2, jobsCompleted: Math.floor(rnd()*220),
+      verification: i<7?"Pending":(rnd()>0.1?"Verified":"Rejected"), status: rnd()>0.9?"Banned":"Active",
+      photo: rnd()>0.3?`https://i.pravatar.cc/150?img=${((i+20)%70)+1}`:null };
+  });
+  const jobStatuses=["Pending","In Progress","Completed","Cancelled"];
+  const jobs=Array.from({length:28},(_,i)=>{
+    const cat=CATEGORY_TREE[Math.floor(rnd()*CATEGORY_TREE.length)];
+    const user=users[Math.floor(rnd()*users.length)]; const pro=pros[Math.floor(rnd()*pros.length)];
+    return { id:`JOB-${5000+i}`, category:cat.name, icon:cat.icon, user:user.name, userPhoto:user.photo,
+      pro:pro.name, proPhoto:pro.photo, location:["Downtown","Westside","Riverdale","Uptown","Lakeview","Northgate"][Math.floor(rnd()*6)]+", NY",
+      price: Math.floor(40+rnd()*260), status: jobStatuses[Math.floor(rnd()*jobStatuses.length)],
+      date: new Date(2026,6,Math.floor(rnd()*15)+1) };
+  });
+  const ticketSubjects=["Pro didn't show up for scheduled job","Payment charged twice for booking","Requesting refund - service incomplete","Damage caused during cleaning job","Dispute over final invoice amount","Pro was unprofessional during visit","App crashes when uploading photos","Unable to reschedule a booking","Wrong category assigned to job","Verification documents not approved"];
+  const tickets=ticketSubjects.map((subject,i)=>{
+    const user=users[Math.floor(rnd()*users.length)]; const pro=pros[Math.floor(rnd()*pros.length)];
+    const status=["Open","Pending","Resolved"][Math.floor(rnd()*3)]; const priority=["Low","Medium","High"][Math.floor(rnd()*3)];
+    return { id:`TCK-${900+i}`, subject, user:user.name, userPhoto:user.photo, pro:pro.name, status, priority,
+      bookingId:`JOB-${5000+Math.floor(rnd()*28)}`, updated:new Date(2026,6,Math.floor(rnd()*14)+1),
+      messages:[
+        {from:"user", text:`Hi, I wanted to follow up regarding "${subject.toLowerCase()}". Could someone take a look?`, time:"9:14 AM"},
+        {from:"admin", text:"Thanks for reaching out — I'm looking into this now and will update you shortly.", time:"9:26 AM"},
+        {from:"user", text:"Appreciate the quick response, let me know what you find.", time:"9:30 AM"},
+      ]};
+  });
+  const activity=[
+    {text:"New booking created for Home Cleaning", who:users[0].name, time:"5 min ago", status:"New"},
+    {text:"New user signed up", who:users[3].name, time:"22 min ago", status:"Active"},
+    {text:"New provider application submitted", who:pros[1].name, time:"48 min ago", status:"Pending"},
+    {text:"Support ticket opened: payment dispute", who:users[7].name, time:"1 hr ago", status:"Open"},
+    {text:"Job marked completed — Plumbing repair", who:pros[4].name, time:"2 hr ago", status:"Completed"},
+    {text:"New user signed up", who:users[12].name, time:"3 hr ago", status:"Active"},
+  ];
+  const growth=["Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan"].map((m,i)=>({month:m, Users:1200+i*260+Math.floor(rnd()*120), Pros:180+i*42+Math.floor(rnd()*30)}));
+  const revenue=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>({day:d, Revenue:900+Math.floor(rnd()*2200)}));
+  return {users,pros,jobs,tickets,activity,growth,revenue};
+}
+const DATA=generateData();
+const categoryTree=CATEGORY_TREE.map((c,i)=>({
+  ...c,
+  id:`CAT-${i}`,
+  active:true,
+  imageUrl:null,
+  description:`Professional ${c.name.toLowerCase()} services from vetted pros.`,
+  expanded:false,
+  subs:c.subs.map((s,idx)=>({
+    id:`SUB-${i}-${idx}`,
+    name:s,
+    description:`Professional ${s} service.`,
+    price:499+Math.floor(Math.random()*1500),
+    unit:c.name==="Plumbing"||c.name==="Electrical"?"hr":"job",
+    imageUrl:null,
+    active:true
+  }))
+}));
+
+
+/* ============================================================
+   APP STATE
+============================================================ */
+const state={
+  view:"dashboard", collapsed:false,
+  users: DATA.users.map(u=>({...u})),
+  pros: DATA.pros.map(p=>({...p})),
+  jobs: DATA.jobs.map(j=>({...j})),
+  tickets: DATA.tickets.map(t=>({...t, messages:[...t.messages]})),
+  categories: categoryTree,
+  usersFilter:{search:"",status:"All Statuses",page:1},
+  prosFilter:{tab:"all",search:"",category:"All Categories",page:1},
+  jobsFilter:{mode:"kanban",search:"",status:"All Statuses",page:1},
+  activeTicketId: DATA.tickets[0].id,
+  selectedUserId:null, selectedJobId:null,
+  categoryModal:{open:false, editingId:null},
+};
+const PER_PAGE=8;
+
+/* ============================================================
+   SMALL RENDER HELPERS
+============================================================ */
+const STATUS_STYLES={
+  Active:"bg-emerald-50 text-emerald-700 ring-emerald-600/20", Verified:"bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  Completed:"bg-emerald-50 text-emerald-700 ring-emerald-600/20", Resolved:"bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  Approved:"bg-emerald-50 text-emerald-700 ring-emerald-600/20", Pending:"bg-amber-50 text-amber-700 ring-amber-600/20",
+  "In Progress":"bg-amber-50 text-amber-700 ring-amber-600/20", Open:"bg-amber-50 text-amber-700 ring-amber-600/20",
+  New:"bg-blue-50 text-blue-700 ring-blue-600/20", Banned:"bg-rose-50 text-rose-700 ring-rose-600/20",
+  Cancelled:"bg-rose-50 text-rose-700 ring-rose-600/20", Rejected:"bg-rose-50 text-rose-700 ring-rose-600/20",
+};
+function Badge(status){ return `<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLES[status]||"bg-slate-100 text-slate-600 ring-slate-500/20"}"><i data-lucide="circle-dot" class="h-2.5 w-2.5"></i>${status}</span>`; }
+function Avatar(name,photo,size=9){
+  const sizes={7:"h-7 w-7 text-xs",8:"h-8 w-8 text-xs",9:"h-9 w-9 text-sm",12:"h-12 w-12 text-base",16:"h-16 w-16 text-lg"};
+  const sc=sizes[size]||sizes[9];
+  if(photo) return `<img src="${photo}" class="${sc} rounded-full object-cover flex-shrink-0 ring-1 ring-black/5" />`;
+  return `<div class="${sc} rounded-full flex items-center justify-center font-semibold flex-shrink-0 ${colorFor(name)}">${initials(name)}</div>`;
+}
+function Stars(rating){
+  let s="";
+  for(let i=1;i<=5;i++) s+=`<i data-lucide="star" class="h-3.5 w-3.5 ${i<=Math.round(rating)?'fill-amber-400 text-amber-400':'fill-slate-200 text-slate-200'}"></i>`;
+  return `<div class="flex items-center gap-0.5">${s}<span class="text-xs text-slate-500 ml-1">${rating.toFixed(1)}</span></div>`;
+}
+function Toggle(checked,action,id){
+  return `<button data-action="${action}" data-id="${id}" class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${checked?'bg-indigo-600':'bg-slate-300'}">
+    <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform" style="transform:translateX(${checked?'18px':'2px'})"></span></button>`;
+}
+function Pagination(page,total,perPage,onPageAction){
+  const pages=Math.max(1,Math.ceil(total/perPage));
+  return `<div class="flex items-center justify-between px-4 py-3 border-t border-slate-200">
+    <p class="text-xs text-slate-500">Showing <span class="font-medium text-slate-700">${Math.min((page-1)*perPage+1,total)}</span>–<span class="font-medium text-slate-700">${Math.min(page*perPage,total)}</span> of <span class="font-medium text-slate-700">${total}</span></p>
+    <div class="flex items-center gap-1">
+      <button data-action="${onPageAction}" data-page="${Math.max(1,page-1)}" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 ${page===1?'opacity-40 pointer-events-none':''}"><i data-lucide="chevron-left" class="h-4 w-4"></i></button>
+      <span class="text-xs text-slate-600 px-2">Page ${page} of ${pages}</span>
+      <button data-action="${onPageAction}" data-page="${Math.min(pages,page+1)}" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 ${page===pages?'opacity-40 pointer-events-none':''}"><i data-lucide="chevron-right" class="h-4 w-4"></i></button>
+    </div></div>`;
+}
+function ActionMenu(id, actionsJson){
+  return `<div class="relative inline-block text-left action-menu-wrap" data-menu-id="${id}">
+    <button data-action="toggle-menu" data-id="${id}" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="more-vertical" class="h-4 w-4"></i></button>
+    <div data-menu="${id}" class="hidden absolute right-0 z-20 mt-1 w-52 origin-top-right rounded-lg bg-white border border-slate-200 shadow-lg py-1 fade-in"></div>
+  </div>`;
+}
+
+/* ============================================================
+   TOASTS
+============================================================ */
+function showToast(message,type="info"){
+  const styles={success:"bg-emerald-600",danger:"bg-rose-600",info:"bg-slate-800"};
+  const id="t"+Date.now()+Math.random();
+  const el=document.createElement("div");
+  el.id=id;
+  el.className=`text-white text-sm rounded-lg px-4 py-3 shadow-lg flex items-center gap-2 fade-in ${styles[type]||styles.info}`;
+  el.innerHTML=`<i data-lucide="check-circle-2" class="h-4 w-4 flex-shrink-0"></i>${message}`;
+  document.getElementById("toastRoot").appendChild(el);
+  lucide.createIcons();
+  setTimeout(()=>{ el.remove(); },3000);
+}
+
+/* ============================================================
+   SIDEBAR / HEADER
+============================================================ */
+const NAV_ITEMS=[
+  {id:"dashboard",label:"Overview",icon:"layout-dashboard"},
+  {id:"users",label:"Users",icon:"users"},
+  {id:"pros",label:"Pros",icon:"briefcase"},
+  {id:"jobs",label:"Jobs",icon:"clipboard-list"},
+  {id:"categories",label:"Categories",icon:"layers"},
+  {id:"support",label:"Support",icon:"life-buoy"},
+];
+const BREADCRUMBS={
+  dashboard:["Dashboard","Overview"], users:["Dashboard","User Management"], pros:["Dashboard","Provider Management"],
+  jobs:["Dashboard","Jobs & Bookings"], categories:["Dashboard","Category Management"], support:["Dashboard","Requests & Support"],
+};
+
+function renderSidebar(){
+  const pendingPros=state.pros.filter(p=>p.verification==="Pending").length;
+  const openTickets=state.tickets.filter(t=>t.status==="Open").length;
+  const badgeFor={pros:pendingPros, support:openTickets};
+  document.getElementById("navList").innerHTML=NAV_ITEMS.map(item=>{
+    const active=state.view===item.id; const badge=badgeFor[item.id];
+    return `<button data-action="nav" data-view="${item.id}" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors relative ${active?'bg-indigo-50 text-indigo-700':'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
+      ${active?'<span class="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-full bg-indigo-600"></span>':''}
+      <i data-lucide="${item.icon}" class="flex-shrink-0 ${active?'text-indigo-600':'text-slate-400'}" style="height:18px;width:18px"></i>
+      <span class="nav-label flex-1 text-left">${item.label}</span>
+      ${badge?`<span class="nav-label text-[10px] font-semibold rounded-full px-1.5 py-0.5 ${active?'bg-indigo-600 text-white':'bg-slate-200 text-slate-600'}">${badge}</span>`:''}
+    </button>`;
+  }).join("");
+  document.getElementById("breadcrumbs").innerHTML=BREADCRUMBS[state.view].map((c,i,arr)=>
+    `${i>0?'<i data-lucide="chevron-right" class="h-3.5 w-3.5"></i>':''}<span class="${i===arr.length-1?'text-slate-700 font-medium':''}">${c}</span>`
+  ).join("");
+  document.getElementById("notifList").innerHTML=DATA.activity.slice(0,4).map(a=>`
+    <div class="px-4 py-3 text-sm hover:bg-slate-50"><p class="text-slate-700">${a.text}</p><p class="text-xs text-slate-400 mt-0.5">${a.who} · ${a.time}</p></div>`).join("");
+}
+
+function applySidebarCollapse(){
+  const sb=document.getElementById("sidebar");
+  sb.classList.toggle("w-64",!state.collapsed);
+  sb.classList.toggle("w-20",state.collapsed);
+  document.querySelectorAll(".nav-label").forEach(n=>n.classList.toggle("hidden",state.collapsed));
+  document.getElementById("brandName").classList.toggle("hidden",state.collapsed);
+  document.getElementById("collapseLabel").classList.toggle("hidden",state.collapsed);
+  document.getElementById("collapseBtn").querySelector("i").setAttribute("data-lucide", state.collapsed?"chevron-right":"chevron-left");
+  lucide.createIcons();
+}
+
+/* ============================================================
+   DASHBOARD VIEW
+============================================================ */
+let growthChart, revenueChart;
+function renderDashboard(){
+  const totalRevenue=state.jobs.filter(j=>j.status==="Completed").reduce((s,j)=>s+j.price,0);
+  const activeJobs=state.jobs.filter(j=>j.status==="In Progress"||j.status==="Pending").length;
+  const pendingRequests=state.pros.filter(p=>p.verification==="Pending").length + state.tickets.filter(t=>t.status==="Open").length;
+
+  function metricCard(label,value,icon,delta,positive=true){
+    return `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+      <div class="flex items-start justify-between">
+        <div><p class="text-xs font-medium text-slate-500">${label}</p><p class="text-2xl font-semibold text-slate-900 mt-1.5">${value}</p></div>
+        <div class="h-10 w-10 rounded-lg bg-indigo-50 flex items-center justify-center"><i data-lucide="${icon}" class="h-5 w-5 text-indigo-600"></i></div>
+      </div>
+      <div class="flex items-center gap-1 mt-3 text-xs font-medium ${positive?'text-emerald-600':'text-rose-600'}">
+        <i data-lucide="${positive?'arrow-up-right':'arrow-down-right'}" class="h-3.5 w-3.5"></i>${delta} <span class="text-slate-400 font-normal">vs last month</span>
+      </div></div>`;
+  }
+
+  document.getElementById("view-dashboard").innerHTML=`
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      ${metricCard("Total Users",state.users.length.toLocaleString(),"users","+12.4%")}
+      ${metricCard("Total Pros",state.pros.length.toLocaleString(),"briefcase","+8.1%")}
+      ${metricCard("Active Jobs",activeJobs,"clipboard-list","+4.6%")}
+      ${metricCard("Total Revenue",fmtMoney(totalRevenue),"dollar-sign","+16.2%")}
+      ${metricCard("Pending Requests",pendingRequests,"alert-circle","-2.3%",false)}
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 mt-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 lg:col-span-3">
+        <div class="flex items-center justify-between mb-4">
+          <div><h3 class="text-sm font-semibold text-slate-800">User & Provider Growth</h3><p class="text-xs text-slate-400">Monthly cumulative sign-ups</p></div>
+          <i data-lucide="trending-up" class="h-4 w-4 text-indigo-500"></i>
+        </div>
+        <div style="height:260px"><canvas id="growthChart"></canvas></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 lg:col-span-2">
+        <div class="flex items-center justify-between mb-4">
+          <div><h3 class="text-sm font-semibold text-slate-800">Revenue This Week</h3><p class="text-xs text-slate-400">Completed jobs & earnings</p></div>
+          <i data-lucide="dollar-sign" class="h-4 w-4 text-indigo-500"></i>
+        </div>
+        <div style="height:260px"><canvas id="revenueChart"></canvas></div>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm mt-6">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-800">Recent Activity</h3>
+        <button class="text-xs font-medium text-indigo-600 hover:text-indigo-700">View all</button>
+      </div>
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-100">
+          <th class="px-5 py-2.5 font-medium">Event</th><th class="px-5 py-2.5 font-medium">Involved</th>
+          <th class="px-5 py-2.5 font-medium">Time</th><th class="px-5 py-2.5 font-medium">Status</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${DATA.activity.map(a=>`<tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 text-slate-700">${a.text}</td><td class="px-5 py-3 text-slate-500">${a.who}</td>
+            <td class="px-5 py-3 text-slate-400">${a.time}</td><td class="px-5 py-3">${Badge(a.status)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  lucide.createIcons();
+
+  if(growthChart) growthChart.destroy();
+  if(revenueChart) revenueChart.destroy();
+  growthChart=new Chart(document.getElementById("growthChart"),{
+    type:"line",
+    data:{ labels:DATA.growth.map(g=>g.month), datasets:[
+      {label:"Users",data:DATA.growth.map(g=>g.Users),borderColor:"#4F46E5",backgroundColor:"#4F46E5",tension:.35,pointRadius:0,borderWidth:2.5},
+      {label:"Pros",data:DATA.growth.map(g=>g.Pros),borderColor:"#F59E0B",backgroundColor:"#F59E0B",tension:.35,pointRadius:0,borderWidth:2.5},
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:"top",labels:{boxWidth:10,font:{size:11}}}},
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:"#F1F5F9"}} } }
+  });
+  revenueChart=new Chart(document.getElementById("revenueChart"),{
+    type:"bar",
+    data:{ labels:DATA.revenue.map(r=>r.day), datasets:[{label:"Revenue",data:DATA.revenue.map(r=>r.Revenue),backgroundColor:"#4F46E5",borderRadius:6}] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{grid:{display:false}}, y:{grid:{color:"#F1F5F9"}} } }
+  });
+}
+
+/* ============================================================
+   USERS VIEW
+============================================================ */
+function filteredUsers(){
+  const {search,status}=state.usersFilter;
+  return state.users.filter(u=>(status==="All Statuses"||u.status===status) &&
+    (u.name.toLowerCase().includes(search.toLowerCase())||u.email.toLowerCase().includes(search.toLowerCase())));
+}
+function renderUsers(){
+  const filtered=filteredUsers();
+  const {page}=state.usersFilter;
+  const paged=filtered.slice((page-1)*PER_PAGE,page*PER_PAGE);
+  document.getElementById("view-users").innerHTML=`
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+      <div class="p-5 flex flex-wrap gap-3 items-center border-b border-slate-200">
+        <h3 class="text-base font-semibold text-slate-900 mr-auto">All Users <span class="text-slate-400 font-normal">(${filtered.length})</span></h3>
+        <div class="relative flex-1 min-w-[180px] max-w-xs">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+          <input id="usersSearch" value="${state.usersFilter.search}" placeholder="Search name or email…" class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="relative">
+          <select id="usersStatus" class="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            ${["All Statuses","Active","Banned"].map(o=>`<option ${state.usersFilter.status===o?'selected':''}>${o}</option>`).join("")}
+          </select>
+          <i data-lucide="chevron-down" class="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"></i>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm min-w-[720px]">
+        <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-100">
+          <th class="px-5 py-2.5 font-medium">Name</th><th class="px-5 py-2.5 font-medium">Email</th>
+          <th class="px-5 py-2.5 font-medium">Phone</th><th class="px-5 py-2.5 font-medium">Join Date</th>
+          <th class="px-5 py-2.5 font-medium">Status</th><th class="px-5 py-2.5 font-medium text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${paged.map(u=>`<tr class="hover:bg-slate-50 cursor-pointer" data-action="open-user" data-id="${u.id}">
+            <td class="px-5 py-3"><div class="flex items-center gap-2.5">${Avatar(u.name,u.photo)}<div><p class="font-medium text-slate-800">${u.name}</p><p class="text-xs text-slate-400">${u.id}</p></div></div></td>
+            <td class="px-5 py-3 text-slate-500">${u.email}</td>
+            <td class="px-5 py-3 text-slate-500">${u.phone}</td>
+            <td class="px-5 py-3 text-slate-500">${fmtDate(u.joined)}</td>
+            <td class="px-5 py-3">${Badge(u.status)}</td>
+            <td class="px-5 py-3 text-right" onclick="event.stopPropagation()">${ActionMenu("user-"+u.id, [])}</td>
+          </tr>`).join("")}
+        </tbody></table></div>
+      ${Pagination(page,filtered.length,PER_PAGE,"users-page")}
+    </div>`;
+  lucide.createIcons();
+  document.getElementById("usersSearch").addEventListener("input",e=>{ state.usersFilter.search=e.target.value; state.usersFilter.page=1; renderUsers(); });
+  document.getElementById("usersStatus").addEventListener("change",e=>{ state.usersFilter.status=e.target.value; state.usersFilter.page=1; renderUsers(); });
+}
+function userMenuActions(u){
+  return [
+    {label:"View Details", icon:"eye", onClick:`openUserDrawer('${u.id}')`},
+    {label:u.status==="Banned"?"Reactivate User":"Suspend User", icon:u.status==="Banned"?"check-circle-2":"shield-alert", onClick:`confirmBanUser('${u.id}')`},
+    {label:"Delete User", icon:"trash-2", danger:true, onClick:`toastAction("${u.name} deleted","danger")`},
+  ];
+}
+
+function openUserDrawer(id){
+  const u=state.users.find(x=>x.id===id); if(!u) return;
+  const rnd=seededRandom(u.id.length+u.name.length);
+  const bookings=Array.from({length:4},(_,i)=>({id:`JOB-${8000+i}`,category:CATEGORY_TREE[Math.floor(rnd()*CATEGORY_TREE.length)].name,date:fmtDate(new Date(2026,5+i,Math.floor(rnd()*27)+1)),price:Math.floor(50+rnd()*220),status:["Completed","Cancelled","Completed","In Progress"][i]}));
+  const payments=[{brand:"Visa",last4:"4242",exp:"08/27"},{brand:"Mastercard",last4:"8821",exp:"02/28"}];
+  const reviews=Array.from({length:2},()=>({pro:makeName(rnd),rating:4+rnd(),text:"Great experience overall, would book again — quick and professional service."}));
+
+  document.getElementById("drawerRoot").innerHTML=`
+    <div class="fixed inset-0 z-50">
+      <div class="absolute inset-0 bg-slate-900/40" onclick="closeDrawer()"></div>
+      <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col slide-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 flex-shrink-0">
+          <h3 class="text-base font-semibold text-slate-900">User Details</h3>
+          <button onclick="closeDrawer()" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+        </div>
+        <div class="overflow-y-auto flex-1">
+          <div class="p-5 border-b border-slate-100">
+            <div class="flex items-center gap-3">${Avatar(u.name,u.photo,16)}
+              <div><p class="font-semibold text-slate-900">${u.name}</p><p class="text-sm text-slate-500">${u.id}</p></div>${Badge(u.status)}
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-4 text-sm">
+              <div class="flex items-center gap-2 text-slate-600"><i data-lucide="mail" class="h-3.5 w-3.5 text-slate-400"></i>${u.email}</div>
+              <div class="flex items-center gap-2 text-slate-600"><i data-lucide="phone" class="h-3.5 w-3.5 text-slate-400"></i>${u.phone}</div>
+              <div class="flex items-center gap-2 text-slate-600"><i data-lucide="calendar" class="h-3.5 w-3.5 text-slate-400"></i>Joined ${fmtDate(u.joined)}</div>
+              <div class="flex items-center gap-2 text-slate-600"><i data-lucide="clipboard-list" class="h-3.5 w-3.5 text-slate-400"></i>${u.bookings} bookings</div>
+            </div>
+          </div>
+          <div class="flex border-b border-slate-100 px-5 gap-5">
+            <button data-tab="bookings" class="user-tab flex items-center gap-1.5 py-3 text-sm font-medium border-b-2 -mb-px border-indigo-600 text-indigo-600"><i data-lucide="history" class="h-3.5 w-3.5"></i>Booking History</button>
+            <button data-tab="payments" class="user-tab flex items-center gap-1.5 py-3 text-sm font-medium border-b-2 -mb-px border-transparent text-slate-400"><i data-lucide="credit-card" class="h-3.5 w-3.5"></i>Payment Methods</button>
+            <button data-tab="reviews" class="user-tab flex items-center gap-1.5 py-3 text-sm font-medium border-b-2 -mb-px border-transparent text-slate-400"><i data-lucide="star" class="h-3.5 w-3.5"></i>Reviews Left</button>
+          </div>
+          <div id="userTabContent" class="p-5"></div>
+        </div>
+      </div>
+    </div>`;
+  function renderTab(tab){
+    let html="";
+    if(tab==="bookings") html=`<div class="space-y-3">${bookings.map(b=>`
+      <div class="flex items-center justify-between p-3 rounded-lg border border-slate-100">
+        <div><p class="text-sm font-medium text-slate-800">${b.category}</p><p class="text-xs text-slate-400">${b.id} · ${b.date}</p></div>
+        <div class="text-right"><p class="text-sm font-medium text-slate-800">${fmtMoney(b.price)}</p>${Badge(b.status)}</div>
+      </div>`).join("")}</div>`;
+    else if(tab==="payments") html=`<div class="space-y-3">${payments.map(p=>`
+      <div class="flex items-center gap-3 p-3 rounded-lg border border-slate-100">
+        <div class="h-9 w-9 rounded-lg bg-slate-100 flex items-center justify-center"><i data-lucide="credit-card" class="h-4 w-4 text-slate-500"></i></div>
+        <div><p class="text-sm font-medium text-slate-800">${p.brand} •••• ${p.last4}</p><p class="text-xs text-slate-400">Expires ${p.exp}</p></div>
+      </div>`).join("")}</div>`;
+    else html=`<div class="space-y-3">${reviews.map(r=>`
+      <div class="p-3 rounded-lg border border-slate-100">
+        <div class="flex items-center justify-between"><p class="text-sm font-medium text-slate-800">${r.pro}</p>${Stars(r.rating)}</div>
+        <p class="text-xs text-slate-500 mt-1.5">${r.text}</p>
+      </div>`).join("")}</div>`;
+    document.getElementById("userTabContent").innerHTML=html;
+    lucide.createIcons();
+  }
+  document.querySelectorAll(".user-tab").forEach(btn=>btn.addEventListener("click",()=>{
+    document.querySelectorAll(".user-tab").forEach(b=>{ b.classList.remove("border-indigo-600","text-indigo-600"); b.classList.add("border-transparent","text-slate-400"); });
+    btn.classList.remove("border-transparent","text-slate-400"); btn.classList.add("border-indigo-600","text-indigo-600");
+    renderTab(btn.dataset.tab);
+  }));
+  renderTab("bookings");
+  lucide.createIcons();
+}
+function closeDrawer(){ document.getElementById("drawerRoot").innerHTML=""; }
+
+function confirmBanUser(id){
+  const u=state.users.find(x=>x.id===id);
+  const banning=u.status!=="Banned";
+  openConfirmModal({
+    title: banning?"Ban this user?":"Reactivate user?",
+    message: banning? `Are you sure you want to ban ${u.name}? They will lose access to their account immediately.` : `${u.name} will regain full access to their account.`,
+    confirmLabel: banning?"Ban User":"Reactivate", danger:banning,
+    onConfirm:()=>{ u.status=banning?"Banned":"Active"; showToast(`${u.name} was ${banning?'banned':'reactivated'}`, banning?"danger":"success"); renderUsers(); renderSidebar(); }
+  });
+}
+
+/* ============================================================
+   PROS VIEW
+============================================================ */
+function filteredPros(){
+  const {search,category}=state.prosFilter;
+  return state.pros.filter(p=>p.verification!=="Pending" && (category==="All Categories"||p.category===category) && p.name.toLowerCase().includes(search.toLowerCase()));
+}
+function renderPros(){
+  const {tab,page}=state.prosFilter;
+  const pendingList=state.pros.filter(p=>p.verification==="Pending");
+  const filtered=filteredPros();
+  const paged=filtered.slice((page-1)*PER_PAGE,page*PER_PAGE);
+  document.getElementById("view-pros").innerHTML=`
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+      <div class="px-5 pt-5 flex items-center gap-1 border-b border-slate-200">
+        <button data-action="pros-tab" data-tab="all" class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px ${tab==='all'?'border-indigo-600 text-indigo-600':'border-transparent text-slate-400 hover:text-slate-600'}">All Pros</button>
+        <button data-action="pros-tab" data-tab="approvals" class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px flex items-center gap-1.5 ${tab==='approvals'?'border-indigo-600 text-indigo-600':'border-transparent text-slate-400 hover:text-slate-600'}">
+          Approval Requests ${pendingList.length>0?`<span class="bg-amber-100 text-amber-700 text-[10px] font-semibold rounded-full px-1.5 py-0.5">${pendingList.length}</span>`:''}
+        </button>
+      </div>
+      ${tab==="all" ? `
+      <div class="p-5 flex flex-wrap gap-3 items-center">
+        <h3 class="text-base font-semibold text-slate-900 mr-auto">Verified Providers <span class="text-slate-400 font-normal">(${filtered.length})</span></h3>
+        <div class="relative flex-1 min-w-[180px] max-w-xs">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+          <input id="prosSearch" value="${state.prosFilter.search}" placeholder="Search providers…" class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="relative">
+          <select id="prosCategory" class="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            ${["All Categories",...CATEGORY_TREE.map(c=>c.name)].map(o=>`<option ${state.prosFilter.category===o?'selected':''}>${o}</option>`).join("")}
+          </select>
+          <i data-lucide="chevron-down" class="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"></i>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm min-w-[820px]">
+        <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-100">
+          <th class="px-5 py-2.5 font-medium">Provider</th><th class="px-5 py-2.5 font-medium">Category</th>
+          <th class="px-5 py-2.5 font-medium">Rating</th><th class="px-5 py-2.5 font-medium">Jobs Done</th>
+          <th class="px-5 py-2.5 font-medium">Verification</th><th class="px-5 py-2.5 font-medium text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${paged.map(p=>`<tr class="hover:bg-slate-50">
+            <td class="px-5 py-3"><div class="flex items-center gap-2.5">${Avatar(p.name,p.photo)}<div><p class="font-medium text-slate-800">${p.name}</p><p class="text-xs text-slate-400">${p.id}</p></div></div></td>
+            <td class="px-5 py-3 text-slate-600">${p.icon} ${p.category}</td>
+            <td class="px-5 py-3">${Stars(p.rating)}</td>
+            <td class="px-5 py-3 text-slate-500">${p.jobsCompleted}</td>
+            <td class="px-5 py-3">${Badge(p.verification)}</td>
+            <td class="px-5 py-3 text-right">${ActionMenu("pro-"+p.id,[])}</td>
+          </tr>`).join("")}
+        </tbody></table></div>
+      ${Pagination(page,filtered.length,PER_PAGE,"pros-page")}
+      ` : `
+      <div class="p-5 space-y-3">
+        ${pendingList.length===0?'<p class="text-sm text-slate-400 text-center py-10">No pending applications 🎉</p>':''}
+        ${pendingList.map(p=>`
+        <div class="flex flex-wrap items-center gap-4 p-4 rounded-xl border border-slate-200">
+          ${Avatar(p.name,p.photo,12)}
+          <div class="flex-1 min-w-[180px]"><p class="font-medium text-slate-800">${p.name}</p><p class="text-xs text-slate-400">${p.icon} ${p.category} · Applied ${fmtDate(p.joined)}</p></div>
+          ${Badge("Pending")}
+          <div class="flex gap-2">
+            <button data-action="approve-pro" data-id="${p.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"><i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>Approve</button>
+            <button data-action="request-info-pro" data-id="${p.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"><i data-lucide="message-circle" class="h-3.5 w-3.5"></i>Request Info</button>
+            <button data-action="reject-pro" data-id="${p.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700"><i data-lucide="x-circle" class="h-3.5 w-3.5"></i>Reject</button>
+          </div>
+        </div>`).join("")}
+      </div>`}
+    </div>`;
+  lucide.createIcons();
+  const s=document.getElementById("prosSearch"); if(s) s.addEventListener("input",e=>{ state.prosFilter.search=e.target.value; state.prosFilter.page=1; renderPros(); });
+  const c=document.getElementById("prosCategory"); if(c) c.addEventListener("change",e=>{ state.prosFilter.category=e.target.value; state.prosFilter.page=1; renderPros(); });
+}
+function proMenuActions(p){
+  return [
+    {label:"View Profile", icon:"eye", onClick:`toastAction("Viewing ${p.name}","info")`},
+    {label:"Suspend Provider", icon:"shield-alert", onClick:`toastAction("${p.name} suspended","danger")`},
+    {label:"Remove Provider", icon:"trash-2", danger:true, onClick:`toastAction("${p.name} removed","danger")`},
+  ];
+}
+
+/* ============================================================
+   JOBS VIEW
+============================================================ */
+const JOB_COLUMNS=["Pending","In Progress","Completed","Cancelled"];
+const COLUMN_STYLES={Pending:"border-amber-200 bg-amber-50/50","In Progress":"border-blue-200 bg-blue-50/50",Completed:"border-emerald-200 bg-emerald-50/50",Cancelled:"border-rose-200 bg-rose-50/50"};
+function filteredJobs(){
+  const {search,status}=state.jobsFilter;
+  return state.jobs.filter(j=>(status==="All Statuses"||j.status===status) &&
+    (j.category.toLowerCase().includes(search.toLowerCase())||j.user.toLowerCase().includes(search.toLowerCase())||j.pro.toLowerCase().includes(search.toLowerCase())));
+}
+function renderJobs(){
+  const {mode,page}=state.jobsFilter;
+  const filtered=filteredJobs();
+  document.getElementById("view-jobs").innerHTML=`
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+      <div class="p-5 flex flex-wrap gap-3 items-center border-b border-slate-200">
+        <h3 class="text-base font-semibold text-slate-900 mr-auto">Jobs & Bookings <span class="text-slate-400 font-normal">(${filtered.length})</span></h3>
+        <div class="relative flex-1 min-w-[180px] max-w-xs">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+          <input id="jobsSearch" value="${state.jobsFilter.search}" placeholder="Search jobs, users, pros…" class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        ${mode==="list"?`<div class="relative"><select id="jobsStatus" class="appearance-none pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          ${["All Statuses",...JOB_COLUMNS].map(o=>`<option ${state.jobsFilter.status===o?'selected':''}>${o}</option>`).join("")}
+        </select><i data-lucide="chevron-down" class="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"></i></div>`:''}
+        <div class="flex rounded-lg border border-slate-300 overflow-hidden">
+          <button data-action="jobs-mode" data-mode="kanban" class="px-2.5 py-2 text-xs font-medium flex items-center gap-1.5 ${mode==='kanban'?'bg-indigo-600 text-white':'bg-white text-slate-500 hover:bg-slate-50'}"><i data-lucide="kanban-square" class="h-3.5 w-3.5"></i>Board</button>
+          <button data-action="jobs-mode" data-mode="list" class="px-2.5 py-2 text-xs font-medium flex items-center gap-1.5 border-l border-slate-300 ${mode==='list'?'bg-indigo-600 text-white':'bg-white text-slate-500 hover:bg-slate-50'}"><i data-lucide="rows-3" class="h-3.5 w-3.5"></i>List</button>
+        </div>
+      </div>
+      ${mode==="kanban" ? `
+      <div class="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        ${JOB_COLUMNS.map(col=>{
+          const colJobs=filtered.filter(j=>j.status===col);
+          return `<div class="rounded-xl border p-3 ${COLUMN_STYLES[col]}">
+            <div class="flex items-center justify-between mb-3 px-1"><h4 class="text-sm font-semibold text-slate-700">${col}</h4><span class="text-xs font-medium bg-white rounded-full px-2 py-0.5 border border-slate-200 text-slate-500">${colJobs.length}</span></div>
+            <div class="space-y-2.5 max-h-[560px] overflow-y-auto pr-0.5 kanban-col">
+              ${colJobs.map(j=>`
+              <button data-action="open-job" data-id="${j.id}" class="w-full text-left bg-white rounded-lg border border-slate-200 p-3.5 hover:shadow-md hover:border-indigo-200 transition-all">
+                <div class="flex items-center justify-between mb-2"><span class="text-xs font-medium text-slate-400">${j.id}</span><span class="text-sm">${j.icon}</span></div>
+                <p class="text-sm font-medium text-slate-800">${j.category}</p>
+                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1"><i data-lucide="map-pin" class="h-3 w-3"></i>${j.location}</p>
+                <div class="flex items-center justify-between mt-3">
+                  <div class="flex -space-x-2">${Avatar(j.user,j.userPhoto,7)}${Avatar(j.pro,j.proPhoto,7)}</div>
+                  <span class="text-sm font-semibold text-slate-700">${fmtMoney(j.price)}</span>
+                </div>
+              </button>`).join("") || '<p class="text-xs text-slate-400 text-center py-6">No jobs</p>'}
+            </div></div>`;
+        }).join("")}
+      </div>` : `
+      <div class="overflow-x-auto"><table class="w-full text-sm min-w-[820px]">
+        <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-100">
+          <th class="px-5 py-2.5 font-medium">Job</th><th class="px-5 py-2.5 font-medium">Customer</th><th class="px-5 py-2.5 font-medium">Pro</th>
+          <th class="px-5 py-2.5 font-medium">Location</th><th class="px-5 py-2.5 font-medium">Price</th><th class="px-5 py-2.5 font-medium">Status</th>
+          <th class="px-5 py-2.5 font-medium text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${filtered.slice((page-1)*PER_PAGE,page*PER_PAGE).map(j=>`<tr class="hover:bg-slate-50 cursor-pointer" data-action="open-job" data-id="${j.id}">
+            <td class="px-5 py-3"><span class="mr-1.5">${j.icon}</span><span class="font-medium text-slate-800">${j.category}</span><p class="text-xs text-slate-400">${j.id}</p></td>
+            <td class="px-5 py-3 text-slate-600">${j.user}</td><td class="px-5 py-3 text-slate-600">${j.pro}</td>
+            <td class="px-5 py-3 text-slate-500">${j.location}</td><td class="px-5 py-3 font-medium text-slate-700">${fmtMoney(j.price)}</td>
+            <td class="px-5 py-3">${Badge(j.status)}</td>
+            <td class="px-5 py-3 text-right" onclick="event.stopPropagation()">${ActionMenu("job-"+j.id,[])}</td>
+          </tr>`).join("")}
+        </tbody></table></div>
+      ${Pagination(page,filtered.length,PER_PAGE,"jobs-page")}
+      `}
+    </div>`;
+  lucide.createIcons();
+  document.getElementById("jobsSearch").addEventListener("input",e=>{ state.jobsFilter.search=e.target.value; state.jobsFilter.page=1; renderJobs(); });
+  const st=document.getElementById("jobsStatus"); if(st) st.addEventListener("change",e=>{ state.jobsFilter.status=e.target.value; state.jobsFilter.page=1; renderJobs(); });
+}
+function jobMenuActions(j){
+  return [
+    {label:"View Details", icon:"eye", onClick:`openJobModal('${j.id}')`},
+    {label:"Cancel Job", icon:"x-circle", danger:true, onClick:`changeJobStatus('${j.id}','Cancelled')`},
+  ];
+}
+function openJobModal(id){
+  const j=state.jobs.find(x=>x.id===id); if(!j) return;
+  document.getElementById("modalRoot").innerHTML=`
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" onclick="closeModal()"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] flex flex-col fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 flex-shrink-0">
+          <h3 class="text-base font-semibold text-slate-900">Job Details · ${j.id}</h3>
+          <button onclick="closeModal()" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+        </div>
+        <div class="px-5 py-4 overflow-y-auto">
+          <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <div class="h-11 w-11 rounded-xl bg-indigo-50 flex items-center justify-center text-lg">${j.icon}</div>
+            <div><p class="font-semibold text-slate-900">${j.category}</p><p class="text-xs text-slate-400">Scheduled ${fmtDate(j.date)}</p></div>
+            <span class="ml-auto text-lg font-semibold text-slate-800">${fmtMoney(j.price)}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-4 py-4">
+            <div class="flex items-center gap-2.5">${Avatar(j.user,j.userPhoto)}<div><p class="text-xs text-slate-400">Customer</p><p class="text-sm font-medium text-slate-800">${j.user}</p></div></div>
+            <div class="flex items-center gap-2.5">${Avatar(j.pro,j.proPhoto)}<div><p class="text-xs text-slate-400">Assigned Pro</p><p class="text-sm font-medium text-slate-800">${j.pro}</p></div></div>
+            <div class="flex items-center gap-2.5"><div class="h-9 w-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="map-pin" class="h-4 w-4 text-slate-500"></i></div><div><p class="text-xs text-slate-400">Location</p><p class="text-sm font-medium text-slate-800">${j.location}</p></div></div>
+            <div class="flex items-center gap-2.5"><div class="h-9 w-9 rounded-full bg-slate-100 flex items-center justify-center"><i data-lucide="clock" class="h-4 w-4 text-slate-500"></i></div><div><p class="text-xs text-slate-400">Date</p><p class="text-sm font-medium text-slate-800">${fmtDate(j.date)}</p></div></div>
+          </div>
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Job Status</span>
+            <div class="relative"><select id="jobStatusSelect" class="appearance-none w-full pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              ${JOB_COLUMNS.map(s=>`<option ${j.status===s?'selected':''}>${s}</option>`).join("")}
+            </select><i data-lucide="chevron-down" class="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"></i></div>
+          </label>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2 flex-shrink-0">
+          <button onclick="closeModal()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50">Close</button>
+          <button onclick="saveJobStatus('${j.id}')" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">Save Changes</button>
+        </div>
+      </div>
+    </div>`;
+  lucide.createIcons();
+}
+function saveJobStatus(id){
+  const val=document.getElementById("jobStatusSelect").value;
+  changeJobStatus(id,val); closeModal();
+}
+function changeJobStatus(id,status){
+  const j=state.jobs.find(x=>x.id===id); if(!j) return;
+  j.status=status; showToast(`${j.id} moved to "${status}"`,"success");
+  renderJobs(); if(state.view==="dashboard") renderDashboard();
+}
+function closeModal(){ document.getElementById("modalRoot").innerHTML=""; }
+
+/* ============================================================
+   CATEGORIES VIEW
+============================================================ */
+function renderCategories(){
+  document.getElementById("view-categories").innerHTML=`
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+      <div class="p-5 flex items-center justify-between border-b border-slate-200">
+        <div><h3 class="text-base font-semibold text-slate-900">Categories & Subcategories</h3><p class="text-xs text-slate-400 mt-0.5">${state.categories.length} main categories</p></div>
+        <button data-action="add-category" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><i data-lucide="plus" class="h-4 w-4"></i>Add Category</button>
+      </div>
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-xs text-slate-400 border-b border-slate-100">
+          <th class="px-5 py-2.5 font-medium">Category</th><th class="px-5 py-2.5 font-medium">Description</th>
+          <th class="px-5 py-2.5 font-medium">Subcategories (Pricing)</th><th class="px-5 py-2.5 font-medium">Active</th>
+          <th class="px-5 py-2.5 font-medium text-right">Actions</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${state.categories.map(cat=>`
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3"><button data-action="toggle-expand-cat" data-id="${cat.id}" class="flex items-center gap-2.5">
+              <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-400 transition-transform ${cat.expanded?'rotate-90':''}"></i>
+              <div class="h-9 w-9 rounded-lg bg-indigo-50 flex items-center justify-center text-lg flex-shrink-0">
+                ${cat.imageUrl ? `<img src="${cat.imageUrl}" class="h-full w-full object-cover rounded-lg" />` : cat.icon}
+              </div>
+              <span class="font-medium text-slate-800">${cat.name}</span></button></td>
+            <td class="px-5 py-3 text-slate-500 max-w-xs truncate">${cat.description}</td>
+            <td class="px-5 py-3 text-slate-500">${cat.subs.length} items</td>
+            <td class="px-5 py-3">${Toggle(cat.active,"toggle-active-cat",cat.id)}</td>
+            <td class="px-5 py-3 text-right">${ActionMenu("cat-"+cat.id,[])}</td>
+          </tr>
+          ${cat.expanded?cat.subs.map(sub=>`
+          <tr class="bg-slate-50/60 hover:bg-slate-100">
+            <td class="px-5 py-2.5 pl-14">
+              <div class="flex items-center gap-2.5">
+                <i data-lucide="folder-tree" class="h-3.5 w-3.5 text-slate-300"></i>
+                ${sub.imageUrl ? `<img src="${sub.imageUrl}" class="h-7 w-7 rounded object-cover flex-shrink-0" />` : `<div class="h-7 w-7 rounded bg-indigo-50 flex items-center justify-center text-[10px] text-indigo-500 font-bold">S</div>`}
+                <div class="text-left">
+                  <span class="text-slate-700 font-medium">${sub.name}</span>
+                  <p class="text-[10px] text-slate-400 max-w-[200px] truncate">${sub.description || ''}</p>
+                </div>
+              </div>
+            </td>
+            <td class="px-5 py-2.5 text-slate-400 text-xs">Subcategory of ${cat.name}</td>
+            <td class="px-5 py-2.5 text-slate-600 font-medium">${fmtMoney(sub.price)}/${sub.unit}</td>
+            <td class="px-5 py-2.5">${Toggle(sub.active,"toggle-active-sub",cat.id+"::"+sub.id)}</td>
+            <td class="px-5 py-2.5 text-right">${ActionMenu("sub::"+cat.id+"::"+sub.id,[])}</td>
+          </tr>`).join(""):''}
+          `).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  lucide.createIcons();
+}
+function catMenuActions(cat){
+  return [
+    {label:"Edit Category", icon:"pencil", onClick:`openCategoryModal('${cat.id}')`},
+    {label:"Add Subcategory", icon:"plus", onClick:`openSubcategoryModal(null, '${cat.id}')`},
+    {label:"Delete", icon:"trash-2", danger:true, onClick:`confirmDeleteCategory('${cat.id}')`},
+  ];
+}
+function subMenuActions(catId,subId,subName){
+  return [
+    {label:"Edit Subcategory", icon:"pencil", onClick:`openSubcategoryModal('${subId}', '${catId}')`},
+    {label:"Delete Subcategory", icon:"trash-2", danger:true, onClick:`confirmDeleteSubcategory('${catId}', '${subId}')`},
+  ];
+}
+function confirmDeleteSubcategory(catId, subId){
+  const cat=state.categories.find(c=>c.id===catId);
+  if(!cat) return;
+  const sub=cat.subs.find(s=>s.id===subId);
+  if(!sub) return;
+  openConfirmModal({
+    title:"Delete subcategory?", danger:true, confirmLabel:"Delete",
+    message:`Are you sure you want to delete "${sub.name}"? This cannot be undone.`,
+    onConfirm:()=>{
+      cat.subs=cat.subs.filter(s=>s.id!==subId);
+      showToast(`"${sub.name}" deleted`,"danger");
+      renderCategories();
+    }
+  });
+}
+const EMOJI_OPTIONS=["🧹","🔧","💡","🎨","📦","🌿","🛠️","🐜","🚿","🪟","🔥","🐾"];
+function openCategoryModal(id){
+  const editing = id ? state.categories.find(c=>c.id===id) : null;
+  const form = editing ? {...editing} : {name:"",description:"",icon:"🧹",parent:"None",active:true,imageUrl:""};
+  document.getElementById("modalRoot").innerHTML=`
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" onclick="closeModal()"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 flex-shrink-0">
+          <h3 class="text-base font-semibold text-slate-900">${editing?"Edit Category":"Create Category"}</h3>
+          <button onclick="closeModal()" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+        </div>
+        <div class="px-5 py-4 overflow-y-auto">
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Category Name</span>
+            <input id="catName" value="${form.name}" placeholder="e.g. Home Cleaning" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" /></label>
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Description</span>
+            <textarea id="catDesc" placeholder="Briefly describe this category…" class="w-full h-20 resize-none px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">${form.description}</textarea></label>
+          
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Category Image (Upload or URL)</span>
+            <div class="flex gap-2 items-center">
+              <input type="file" id="catImageFile" accept="image/*" class="hidden" onchange="previewCatImage(this)" />
+              <button type="button" onclick="document.getElementById('catImageFile').click()" class="h-9 px-3.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+                <i data-lucide="upload" class="h-3.5 w-3.5"></i> Upload Image
+              </button>
+              <input id="catImageUrl" value="${form.imageUrl || ''}" placeholder="Or paste image URL…" class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div id="catImagePreviewContainer" class="mt-2 ${form.imageUrl ? '' : 'hidden'}">
+              <img id="catImagePreview" src="${form.imageUrl || ''}" class="h-16 w-16 object-cover rounded-lg border border-slate-200" />
+            </div>
+          </label>
+
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Default Emoji Icon</span>
+            <div id="emojiPicker" class="flex flex-wrap gap-2">
+              ${EMOJI_OPTIONS.map(e=>`<button type="button" data-emoji="${e}" class="emoji-btn h-9 w-9 rounded-lg border flex items-center justify-center text-lg ${form.icon===e?'border-indigo-500 bg-indigo-50':'border-slate-200 hover:bg-slate-50'}">${e}</button>`).join("")}
+            </div></label>
+          <input type="hidden" id="catIcon" value="${form.icon}" />
+          
+          <div class="flex items-center justify-between py-1">
+            <span class="text-sm font-medium text-slate-700">Active</span>
+            <button id="catActiveToggle" data-checked="${form.active}" class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${form.active?'bg-indigo-600':'bg-slate-300'}">
+              <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform" style="transform:translateX(${form.active?'18px':'2px'})"></span></button>
+          </div>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2 flex-shrink-0">
+          <button onclick="closeModal()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50">Cancel</button>
+          <button onclick="saveCategory('${editing?editing.id:''}')" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">${editing?"Save Changes":"Create Category"}</button>
+        </div>
+      </div>
+    </div>`;
+  lucide.createIcons();
+  document.querySelectorAll(".emoji-btn").forEach(btn=>btn.addEventListener("click",()=>{
+    document.querySelectorAll(".emoji-btn").forEach(b=>{ b.classList.remove("border-indigo-500","bg-indigo-50"); b.classList.add("border-slate-200"); });
+    btn.classList.add("border-indigo-500","bg-indigo-50"); btn.classList.remove("border-slate-200");
+    document.getElementById("catIcon").value=btn.dataset.emoji;
+  }));
+  document.getElementById("catActiveToggle").addEventListener("click",function(){
+    const checked=this.dataset.checked==="true";
+    this.dataset.checked=!checked;
+    this.classList.toggle("bg-indigo-600",!checked); this.classList.toggle("bg-slate-300",checked);
+    this.querySelector("span").style.transform=`translateX(${!checked?'18px':'2px'})`;
+  });
+}
+function previewCatImage(input){
+  const file = input.files[0];
+  if(file){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      document.getElementById("catImageUrl").value = e.target.result;
+      const preview = document.getElementById("catImagePreview");
+      preview.src = e.target.result;
+      document.getElementById("catImagePreviewContainer").classList.remove("hidden");
+    };
+    reader.readAsDataURL(file);
+  }
+}
+function saveCategory(editingId){
+  const name=document.getElementById("catName").value.trim() || "Untitled Category";
+  const description=document.getElementById("catDesc").value.trim();
+  const icon=document.getElementById("catIcon").value;
+  const imageUrl=document.getElementById("catImageUrl").value.trim();
+  const active=document.getElementById("catActiveToggle").dataset.checked==="true";
+  if(editingId){
+    const cat=state.categories.find(c=>c.id===editingId);
+    Object.assign(cat,{name,description,icon,imageUrl,active});
+    showToast(`"${name}" updated`,"success");
+  } else {
+    state.categories.push({id:"CAT-"+Date.now(), name, description, icon, imageUrl, active, subs:[], expanded:false});
+    showToast(`"${name}" created`,"success");
+  }
+  closeModal(); renderCategories();
+}
+function confirmDeleteCategory(id){
+  const cat=state.categories.find(c=>c.id===id);
+  openConfirmModal({
+    title:"Delete category?", danger:true, confirmLabel:"Delete",
+    message:`Deleting "${cat.name}" will also remove its ${cat.subs.length} subcategories. This cannot be undone.`,
+    onConfirm:()=>{ state.categories=state.categories.filter(c=>c.id!==id); showToast(`"${cat.name}" deleted`,"danger"); renderCategories(); }
+  });
+}
+function openSubcategoryModal(subId, catId) {
+  const cat = state.categories.find(c => c.id === catId);
+  if (!cat) return;
+  const editing = subId ? cat.subs.find(s => s.id === subId) : null;
+  const form = editing ? {...editing} : {name:"",description:"",price:499,unit:"job",active:true,imageUrl:""};
+  
+  document.getElementById("modalRoot").innerHTML=`
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" onclick="closeModal()"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 flex-shrink-0">
+          <h3 class="text-base font-semibold text-slate-900">${editing?"Edit Subcategory":"Create Subcategory in " + cat.name}</h3>
+          <button onclick="closeModal()" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+        </div>
+        <div class="px-5 py-4 overflow-y-auto">
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Subcategory (Service) Name</span>
+            <input id="subName" value="${form.name}" placeholder="e.g. Deep Cleaning" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" /></label>
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Description</span>
+            <textarea id="subDesc" placeholder="Describe the service details…" class="w-full h-20 resize-none px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">${form.description}</textarea></label>
+          
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <label class="block"><span class="block text-xs font-medium text-slate-600 mb-1.5">Price ($)</span>
+              <input type="number" id="subPrice" value="${form.price}" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" /></label>
+            <label class="block"><span class="block text-xs font-medium text-slate-600 mb-1.5">Unit</span>
+              <div class="relative"><select id="subUnit" class="appearance-none w-full pl-3 pr-8 py-2 text-sm rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="job" ${form.unit==='job'?'selected':''}>per job</option>
+                <option value="hr" ${form.unit==='hr'?'selected':''}>per hour</option>
+                <option value="visit" ${form.unit==='visit'?'selected':''}>per visit</option>
+              </select><i data-lucide="chevron-down" class="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"></i></div></label>
+          </div>
+
+          <label class="block mb-4"><span class="block text-xs font-medium text-slate-600 mb-1.5">Subcategory Image (Upload or URL)</span>
+            <div class="flex gap-2 items-center">
+              <input type="file" id="subImageFile" accept="image/*" class="hidden" onchange="previewSubImage(this)" />
+              <button type="button" onclick="document.getElementById('subImageFile').click()" class="h-9 px-3.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+                <i data-lucide="upload" class="h-3.5 w-3.5"></i> Upload Image
+              </button>
+              <input id="subImageUrl" value="${form.imageUrl || ''}" placeholder="Or paste image URL…" class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div id="subImagePreviewContainer" class="mt-2 ${form.imageUrl ? '' : 'hidden'}">
+              <img id="subImagePreview" src="${form.imageUrl || ''}" class="h-16 w-16 object-cover rounded-lg border border-slate-200" />
+            </div>
+          </label>
+
+          <div class="flex items-center justify-between py-1">
+            <span class="text-sm font-medium text-slate-700">Active</span>
+            <button id="subActiveToggle" data-checked="${form.active}" class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors flex-shrink-0 ${form.active?'bg-indigo-600':'bg-slate-300'}">
+              <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform" style="transform:translateX(${form.active?'18px':'2px'})"></span></button>
+          </div>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2 flex-shrink-0">
+          <button onclick="closeModal()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50">Cancel</button>
+          <button onclick="saveSubcategory('${catId}', '${editing?editing.id:''}')" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">${editing?"Save Changes":"Create Subcategory"}</button>
+        </div>
+      </div>
+    </div>`;
+  lucide.createIcons();
+  document.getElementById("subActiveToggle").addEventListener("click",function(){
+    const checked=this.dataset.checked==="true";
+    this.dataset.checked=!checked;
+    this.classList.toggle("bg-indigo-600",!checked); this.classList.toggle("bg-slate-300",checked);
+    this.querySelector("span").style.transform=`translateX(${!checked?'18px':'2px'})`;
+  });
+}
+function previewSubImage(input){
+  const file = input.files[0];
+  if(file){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      document.getElementById("subImageUrl").value = e.target.result;
+      const preview = document.getElementById("subImagePreview");
+      preview.src = e.target.result;
+      document.getElementById("subImagePreviewContainer").classList.remove("hidden");
+    };
+    reader.readAsDataURL(file);
+  }
+}
+function saveSubcategory(catId, editingId) {
+  const cat = state.categories.find(c => c.id === catId);
+  if (!cat) return;
+  const name = document.getElementById("subName").value.trim() || "Untitled Subcategory";
+  const description = document.getElementById("subDesc").value.trim();
+  const price = parseFloat(document.getElementById("subPrice").value) || 0;
+  const unit = document.getElementById("subUnit").value;
+  const imageUrl = document.getElementById("subImageUrl").value.trim();
+  const active = document.getElementById("subActiveToggle").dataset.checked === "true";
+  if (editingId) {
+    const sub = cat.subs.find(s => s.id === editingId);
+    if (sub) {
+      Object.assign(sub, {name, description, price, unit, imageUrl, active});
+      showToast(`"${name}" updated`, "success");
+    }
+  } else {
+    cat.subs.push({
+      id: "SUB-" + Date.now(),
+      name,
+      description,
+      price,
+      unit,
+      imageUrl,
+      active
+    });
+    showToast(`"${name}" created`, "success");
+  }
+  closeModal();
+  renderCategories();
+}
+
+
+/* ============================================================
+   SUPPORT VIEW
+============================================================ */
+const supportUiState={filter:"All", search:""};
+function renderSupport(){
+  const filtered=state.tickets.filter(t=>(supportUiState.filter==="All"||t.status===supportUiState.filter) && t.subject.toLowerCase().includes(supportUiState.search.toLowerCase()));
+  const active=state.tickets.find(t=>t.id===state.activeTicketId) || filtered[0];
+  document.getElementById("view-support").innerHTML=`
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-5" style="height:calc(100vh - 160px)">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-slate-200 space-y-3">
+          <div class="relative"><i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+            <input id="ticketSearch" value="${supportUiState.search}" placeholder="Search tickets…" class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>
+          <div class="flex gap-1.5">
+            ${["All","Open","Pending","Resolved"].map(f=>`<button data-action="ticket-filter" data-filter="${f}" class="px-2.5 py-1 rounded-full text-xs font-medium ${supportUiState.filter===f?'bg-indigo-600 text-white':'bg-slate-100 text-slate-500 hover:bg-slate-200'}">${f}</button>`).join("")}
+          </div>
+        </div>
+        <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+          ${filtered.map(t=>`
+          <button data-action="select-ticket" data-id="${t.id}" class="w-full text-left p-4 hover:bg-slate-50 ${active&&active.id===t.id?'bg-indigo-50/60':''}">
+            <div class="flex items-center justify-between mb-1"><span class="text-xs font-medium text-slate-400">${t.id}</span>${Badge(t.status)}</div>
+            <p class="text-sm font-medium text-slate-800 line-clamp-1">${t.subject}</p>
+            <div class="flex items-center justify-between mt-1.5"><p class="text-xs text-slate-400">${t.user} · ${t.priority} priority</p><p class="text-xs text-slate-300">${fmtDate(t.updated)}</p></div>
+          </button>`).join("")}
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm lg:col-span-3 flex flex-col overflow-hidden">
+        ${active?`
+        <div class="p-4 border-b border-slate-200 flex items-start justify-between gap-3">
+          <div><p class="text-xs text-slate-400">${active.id} · Related to ${active.bookingId}</p><p class="font-semibold text-slate-900">${active.subject}</p>
+            <div class="flex items-center gap-2 mt-1.5">${Badge(active.status)}<span class="text-xs text-slate-400">${active.priority} priority</span><span class="text-xs text-slate-400">· User: ${active.user} · Pro: ${active.pro}</span></div>
+          </div>
+          ${active.status!=="Resolved"?`<button data-action="resolve-ticket" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 flex-shrink-0"><i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>Resolve</button>`:''}
+        </div>
+        <div id="ticketMessages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50">
+          ${active.messages.map(m=>`
+          <div class="flex ${m.from==='admin'?'justify-end':'justify-start'}">
+            <div class="max-w-[75%] rounded-2xl px-4 py-2.5 text-sm ${m.from==='admin'?'bg-indigo-600 text-white rounded-br-sm':'bg-white border border-slate-200 text-slate-700 rounded-bl-sm'}">
+              <p>${m.text}</p><p class="text-[10px] mt-1 ${m.from==='admin'?'text-indigo-200':'text-slate-400'}">${m.time}</p>
+            </div></div>`).join("")}
+        </div>
+        <div class="p-3 border-t border-slate-200 flex items-center gap-2">
+          <button class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="paperclip" class="h-4 w-4"></i></button>
+          <input id="ticketDraft" placeholder="Type a reply…" class="flex-1 px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button data-action="send-ticket-msg" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"><i data-lucide="send" class="h-4 w-4"></i>Send</button>
+        </div>`:''}
+      </div>
+    </div>`;
+  lucide.createIcons();
+  document.getElementById("ticketSearch").addEventListener("input",e=>{ supportUiState.search=e.target.value; renderSupport(); });
+  const draft=document.getElementById("ticketDraft");
+  if(draft) draft.addEventListener("keydown",e=>{ if(e.key==="Enter") sendTicketMessage(); });
+  const msgBox=document.getElementById("ticketMessages"); if(msgBox) msgBox.scrollTop=msgBox.scrollHeight;
+}
+function sendTicketMessage(){
+  const input=document.getElementById("ticketDraft"); if(!input||!input.value.trim()) return;
+  const active=state.tickets.find(t=>t.id===state.activeTicketId);
+  active.messages.push({from:"admin", text:input.value, time:"Just now"});
+  renderSupport();
+}
+
+/* ============================================================
+   CONFIRM MODAL
+============================================================ */
+function openConfirmModal({title,message,confirmLabel="Confirm",danger=false,onConfirm}){
+  window.__pendingConfirm=onConfirm;
+  document.getElementById("modalRoot").innerHTML=`
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]" onclick="closeModal()"></div>
+      <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-sm max-h-[90vh] flex flex-col fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 flex-shrink-0">
+          <h3 class="text-base font-semibold text-slate-900">${title}</h3>
+          <button onclick="closeModal()" class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><i data-lucide="x" class="h-4 w-4"></i></button>
+        </div>
+        <div class="px-5 py-4 overflow-y-auto"><div class="flex gap-3">
+          <div class="h-10 w-10 rounded-full flex items-center justify-center flex-shrink-0 ${danger?'bg-rose-50':'bg-indigo-50'}"><i data-lucide="alert-circle" class="h-5 w-5 ${danger?'text-rose-600':'text-indigo-600'}"></i></div>
+          <p class="text-sm text-slate-600 pt-2">${message}</p>
+        </div></div>
+        <div class="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2 flex-shrink-0">
+          <button onclick="closeModal()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50">Cancel</button>
+          <button onclick="window.__pendingConfirm(); closeModal();" class="px-3.5 py-2 text-sm font-medium rounded-lg text-white ${danger?'bg-rose-600 hover:bg-rose-700':'bg-indigo-600 hover:bg-indigo-700'}">${confirmLabel}</button>
+        </div>
+      </div>
+    </div>`;
+  lucide.createIcons();
+}
+function toastAction(msg,type){ showToast(msg,type); }
+
+/* ============================================================
+   MENU RENDERING (populate action-menu dropdowns lazily)
+============================================================ */
+function getMenuActions(id){
+  if(id.startsWith("user-")){ const u=state.users.find(x=>x.id===id.slice(5)); return userMenuActions(u); }
+  if(id.startsWith("pro-")){ const p=state.pros.find(x=>x.id===id.slice(4)); return proMenuActions(p); }
+  if(id.startsWith("job-")){ const j=state.jobs.find(x=>x.id===id.slice(4)); return jobMenuActions(j); }
+  if(id.startsWith("cat-")){ const c=state.categories.find(x=>x.id===id.slice(4)); return catMenuActions(c); }
+  if(id.startsWith("sub::")){
+    const parts = id.split("::");
+    const catId = parts[1];
+    const subId = parts[2];
+    const cat = state.categories.find(c => c.id === catId);
+    const sub = cat ? cat.subs.find(s => s.id === subId) : null;
+    if (sub) return subMenuActions(catId, subId, sub.name);
+  }
+  return [];
+}
+function renderMenuContent(id){
+  const menuEl=document.querySelector(`[data-menu="${id}"]`);
+  if(!menuEl) return;
+  const actions=getMenuActions(id);
+  menuEl.innerHTML=actions.map(a=>`<button data-menu-action="${id}::${a.onClick.replace(/"/g,'&quot;')}" class="flex w-full items-center gap-2 px-3 py-2 text-sm text-left hover:bg-slate-50 ${a.danger?'text-rose-600':'text-slate-700'}"><i data-lucide="${a.icon}" class="h-3.5 w-3.5"></i>${a.label}</button>`).join("");
+  lucide.createIcons();
+}
+
+/* ============================================================
+   GLOBAL EVENT DELEGATION
+ ============================================================ */
+document.addEventListener("click",function(e){
+  // close open menus/dropdowns if click outside
+  const menuWrap=e.target.closest(".action-menu-wrap");
+  document.querySelectorAll('[data-menu]').forEach(m=>{ if(!menuWrap || m.dataset.menu!==menuWrap.dataset.menuId) m.classList.add("hidden"); });
+  if(!e.target.closest("#notifDropdown") && !e.target.closest('[data-action="toggle-notif"]')) document.getElementById("notifDropdown").classList.add("hidden");
+  if(!e.target.closest("#profileDropdown") && !e.target.closest('[data-action="toggle-profile"]')) document.getElementById("profileDropdown").classList.add("hidden");
+
+  const target=e.target.closest("[data-action]");
+  if(!target) return;
+  const action=target.dataset.action;
+
+  if(action==="nav"){ state.view=target.dataset.view; renderAll(); showView(state.view); }
+  else if(action==="toggle-notif"){ document.getElementById("notifDropdown").classList.toggle("hidden"); document.getElementById("profileDropdown").classList.add("hidden"); }
+  else if(action==="toggle-profile"){ document.getElementById("profileDropdown").classList.toggle("hidden"); document.getElementById("notifDropdown").classList.add("hidden"); }
+  else if(action==="toast"){ showToast(target.dataset.msg,target.dataset.type); }
+  else if(action==="toggle-menu"){
+    const id=target.dataset.id;
+    const menuEl=document.querySelector(`[data-menu="${id}"]`);
+    const willOpen=menuEl.classList.contains("hidden");
+    document.querySelectorAll('[data-menu]').forEach(m=>m.classList.add("hidden"));
+    if(willOpen){ renderMenuContent(id); menuEl.classList.remove("hidden"); }
+  }
+  else if(action==="open-user"){ openUserDrawer(target.dataset.id); }
+  else if(action==="users-page"){ state.usersFilter.page=parseInt(target.dataset.page); renderUsers(); }
+  else if(action==="pros-tab"){ state.prosFilter.tab=target.dataset.tab; renderPros(); }
+  else if(action==="pros-page"){ state.prosFilter.page=parseInt(target.dataset.page); renderPros(); }
+  else if(action==="approve-pro"){ const p=state.pros.find(x=>x.id===target.dataset.id); p.verification="Verified"; showToast(`${p.name} approved as a verified pro`,"success"); renderPros(); renderSidebar(); }
+  else if(action==="request-info-pro"){ const p=state.pros.find(x=>x.id===target.dataset.id); showToast(`Requested more info from ${p.name}`,"info"); }
+  else if(action==="reject-pro"){
+    const p=state.pros.find(x=>x.id===target.dataset.id);
+    openConfirmModal({ title:"Reject this application?", danger:true, confirmLabel:"Reject",
+      message:`Are you sure you want to reject ${p.name}'s provider application? They will be notified by email.`,
+      onConfirm:()=>{ p.verification="Rejected"; showToast(`${p.name}'s application was rejected`,"danger"); renderPros(); renderSidebar(); } });
+  }
+  else if(action==="jobs-mode"){ state.jobsFilter.mode=target.dataset.mode; renderJobs(); }
+  else if(action==="jobs-page"){ state.jobsFilter.page=parseInt(target.dataset.page); renderJobs(); }
+  else if(action==="open-job"){ openJobModal(target.dataset.id); }
+  else if(action==="add-category"){ openCategoryModal(null); }
+  else if(action==="toggle-expand-cat"){ const cat=state.categories.find(c=>c.id===target.dataset.id); cat.expanded=!cat.expanded; renderCategories(); }
+  else if(action==="toggle-active-cat"){ const cat=state.categories.find(c=>c.id===target.dataset.id); cat.active=!cat.active; renderCategories(); }
+  else if(action==="toggle-active-sub"){
+    const [catId, subId] = target.dataset.id.split("::");
+    const cat = state.categories.find(c => c.id === catId);
+    if(cat){
+      const sub = cat.subs.find(s => s.id === subId);
+      if(sub){
+        sub.active = !sub.active;
+        renderCategories();
+      }
+    }
+  }
+  else if(action==="ticket-filter"){ supportUiState.filter=target.dataset.filter; renderSupport(); }
+  else if(action==="select-ticket"){ state.activeTicketId=target.dataset.id; renderSupport(); }
+  else if(action==="resolve-ticket"){ const t=state.tickets.find(x=>x.id===state.activeTicketId); t.status="Resolved"; showToast(`${t.id} marked as resolved`,"success"); renderSupport(); renderSidebar(); }
+  else if(action==="send-ticket-msg"){ sendTicketMessage(); }
+
+  const menuAction=e.target.closest("[data-menu-action]");
+  if(menuAction){
+    const raw=menuAction.dataset.menuAction;
+    const call=raw.split("::")[1];
+    document.querySelectorAll('[data-menu]').forEach(m=>m.classList.add("hidden"));
+    try{ new Function(call)(); }catch(err){ console.error(err); }
+  }
+});
+
+/* ============================================================
+   BOOTSTRAP
+============================================================ */
+function showView(view){
+  ["dashboard","users","pros","jobs","categories","support"].forEach(v=>{
+    document.getElementById("view-"+v).classList.toggle("hidden", v!==view);
+  });
+}
+function renderAll(){
+  renderSidebar();
+  if(state.view==="dashboard") renderDashboard();
+  else if(state.view==="users") renderUsers();
+  else if(state.view==="pros") renderPros();
+  else if(state.view==="jobs") renderJobs();
+  else if(state.view==="categories") renderCategories();
+  else if(state.view==="support") renderSupport();
+}
+document.getElementById("collapseBtn").addEventListener("click",()=>{ state.collapsed=!state.collapsed; applySidebarCollapse(); });
+
+renderDashboard(); renderUsers(); renderPros(); renderJobs(); renderCategories(); renderSupport();
+renderSidebar(); showView("dashboard");
+lucide.createIcons();
+</script>
+</body>
+</html>

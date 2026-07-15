@@ -34,6 +34,23 @@ export const COLORS = {
   shadow: '#1A1A2E',
 };
 
+// Clean Slate/Indigo light theme matching the HTML dashboard template
+export const ADMIN_COLORS = {
+  bg: '#f8fafc',         // Slate-50
+  bgSoft: '#f1f5f9',     // Slate-100
+  bgCard: '#ffffff',     // White
+  border: '#e2e8f0',     // Slate-200
+  textPrimary: '#0f172a',// Slate-900
+  textSecondary: '#475569', // Slate-600
+  textMuted: '#94a3b8',  // Slate-400
+  primary: '#4f46e5',    // Indigo-600
+  primaryLight: '#e0e7ff', // Indigo-100
+  accent: '#10b981',     // Emerald-500
+  accentLight: '#d1fae5', // Emerald-100
+  danger: '#f43f5e',     // Rose-500
+  warning: '#f59e0b',    // Amber-500
+};
+
 export const SPACING = {
   xs: 4,
   sm: 8,

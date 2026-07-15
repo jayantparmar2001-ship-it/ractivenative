@@ -312,6 +312,102 @@ export function AppProvider({ children }) {
     }
   };
 
+  const softDeleteProvider = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/soft-delete`, {
+        method: 'PUT',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const error = await response.text();
+      return { success: false, error };
+    } catch (e) {
+      console.error('softDeleteProvider error:', e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const suspendProvider = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/suspend`, {
+        method: 'PUT',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const error = await response.text();
+      return { success: false, error };
+    } catch (e) {
+      console.error('suspendProvider error:', e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const activateProvider = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/activate`, {
+        method: 'PUT',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const error = await response.text();
+      return { success: false, error };
+    } catch (e) {
+      console.error('activateProvider error:', e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const addCategoryMapping = async (proId, category, subcategory) => {
+    try {
+      const payload = { category, subcategory };
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const error = await response.text();
+      return { success: false, error };
+    } catch (e) {
+      console.error('addCategoryMapping error:', e);
+      return { success: false, error: e.message };
+    }
+  };
+
+  const fetchCategoryMappings = async (proId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/${proId}/categories`);
+      if (response.ok) {
+        return await response.json();
+      }
+      return [];
+    } catch (e) {
+      console.error('fetchCategoryMappings error:', e);
+      return [];
+    }
+  };
+
+  const deleteCategoryMapping = async (mappingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/pros/categories/${mappingId}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) {
+        return { success: true };
+      }
+      const error = await response.text();
+      return { success: false, error };
+    } catch (e) {
+      console.error('deleteCategoryMapping error:', e);
+      return { success: false, error: e.message };
+    }
+  };
+
   const rejectProvider = async (proId) => {
     try {
       const response = await fetch(`${API_BASE_URL}/pros/${proId}/reject`, {
@@ -701,7 +797,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       currentUser, isAuthLoading, login, register, logout, demoLogin,
       providerLogin, updateProviderStatus, fetchProviderBookings,
-      registerPendingProvider, fetchPendingProviders, approveProvider, rejectProvider,
+      registerPendingProvider, fetchPendingProviders, approveProvider, rejectProvider, softDeleteProvider, suspendProvider, activateProvider, addCategoryMapping, fetchCategoryMappings, deleteCategoryMapping,
       registerCustomer,
       fetchAvailableBookings, acceptBooking, fetchBookingById,
       bookings, activeBooking,

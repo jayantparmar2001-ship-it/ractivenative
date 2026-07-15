@@ -1,58 +1,41 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert, Image, Platform, Modal
+  TouchableOpacity, Alert, Modal, Image
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../../context/AppContext';
-import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+import { ADMIN_COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
+
+// Tab imports
+import OverviewTab from './tabs/OverviewTab';
+import UsersTab from './tabs/UsersTab';
+import ProsTab from './tabs/ProsTab';
+import JobsTab from './tabs/JobsTab';
+import CategoriesTab from './tabs/CategoriesTab';
+import SupportTab from './tabs/SupportTab';
 
 export default function AdminDashboardScreen({ route, navigation }) {
-  const { categories, deleteCategory, deleteService, fetchPendingProviders, approveProvider, rejectProvider } = useApp();
+  const { deleteCategory, deleteService } = useApp();
 
+  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'users' | 'pros' | 'jobs' | 'categories' | 'support'
+
+  // Modals for Categories deletion
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [activeMenuId, setActiveMenuId] = useState(null);
-  const [activeMenuType, setActiveMenuType] = useState(null);
-  const [toast, setToast] = useState(null);
-  const toastTimerRef = useRef(null);
 
-  const [activeTab, setActiveTab] = useState('categories'); // 'categories' or 'providers'
-  const [pendingProviders, setPendingProviders] = useState([]);
-  const [loadingProviders, setLoadingProviders] = useState(false);
+  // Notifications and profile dropdowns
+  const [notifVisible, setNotifVisible] = useState(false);
+  const [profileVisible, setProfileVisible] = useState(false);
 
-  const loadPendingProviders = async () => {
-    setLoadingProviders(true);
-    const data = await fetchPendingProviders();
-    setPendingProviders(data);
-    setLoadingProviders(false);
-  };
-
-  React.useEffect(() => {
-    if (activeTab === 'providers') {
-      loadPendingProviders();
-    }
-  }, [activeTab]);
-
-  React.useEffect(() => {
-    if (route.params?.toastMessage) {
-      setToast(route.params.toastMessage);
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-      toastTimerRef.current = setTimeout(() => {
-        setToast(null);
-        toastTimerRef.current = null;
-      }, 1000);
-      navigation.setParams({ toastMessage: undefined });
-    }
-  }, [route.params?.toastMessage]);
-
-  React.useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
+  useEffect(() => {
+    const checkAuth = async () => {
+      const logged = await AsyncStorage.getItem('@adminLoggedIn');
+      if (logged !== 'true') {
+        navigation.replace('AdminLogin');
       }
     };
+    checkAuth();
   }, []);
 
   const confirmDeleteCategory = (cat) => {
@@ -65,251 +48,107 @@ export default function AdminDashboardScreen({ route, navigation }) {
     setDeleteConfirmVisible(true);
   };
 
-  const toggleMenu = (type, id) => {
-    if (activeMenuId === id && activeMenuType === type) {
-      setActiveMenuId(null);
-      setActiveMenuType(null);
-    } else {
-      setActiveMenuId(id);
-      setActiveMenuType(type);
-    }
-  };
+  const tabs = [
+    { id: 'overview', label: 'Dashboard', icon: '📊' },
+    { id: 'users', label: 'Users', icon: '👥' },
+    { id: 'pros', label: 'Providers', icon: '💼' },
+    { id: 'jobs', label: 'Jobs', icon: '📋' },
+    { id: 'categories', label: 'Categories', icon: '📁' },
+    { id: 'support', label: 'Support', icon: '💬' },
+  ];
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Admin Dashboard</Text>
-        <View style={{ width: 40 }} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.container}>
-        {activeMenuId !== null && (
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => {
-              setActiveMenuId(null);
-              setActiveMenuType(null);
-            }}
-          />
-        )}
-
-        <View style={styles.actionsRow}>
-          <TouchableOpacity 
-            style={styles.actionBtn}
-            onPress={() => navigation.navigate('CreateCategory')}
-          >
-            <Text style={styles.actionIcon}>📁</Text>
-            <Text style={styles.actionText}>New Category</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.actionBtn, { backgroundColor: COLORS.accentLight, borderColor: COLORS.accent + '40' }]}
-            onPress={() => navigation.navigate('CreateService')}
-          >
-            <Text style={styles.actionIcon}>🔧</Text>
-            <Text style={[styles.actionText, { color: COLORS.accent }]}>New Service</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.tabsRow}>
-          <TouchableOpacity 
-            style={[styles.tabBtn, activeTab === 'categories' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('categories')}
-          >
-            <Text style={[styles.tabText, activeTab === 'categories' && styles.tabTextActive]}>Categories & Services</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.tabBtn, activeTab === 'providers' && styles.tabBtnActive]}
-            onPress={() => setActiveTab('providers')}
-          >
-            <Text style={[styles.tabText, activeTab === 'providers' && styles.tabTextActive]}>Pending Providers</Text>
-          </TouchableOpacity>
-        </View>
-
-        {activeTab === 'providers' ? (
-          <View style={{ marginTop: SPACING.sm }}>
-            <Text style={styles.sectionTitle}>Pending Providers ({pendingProviders.length})</Text>
-            {loadingProviders ? (
-              <Text style={{ textAlign: 'center', color: COLORS.textSecondary, marginVertical: 20 }}>Loading...</Text>
-            ) : pendingProviders.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <Text style={styles.emptyEmoji}>🎉</Text>
-                <Text style={styles.emptyText}>No pending provider requests!</Text>
-              </View>
-            ) : (
-              pendingProviders.map((pro) => (
-                <View key={pro.id} style={styles.proCard}>
-                  <View style={styles.proInfo}>
-                    <View style={styles.proAvatar}>
-                      <Text style={styles.proAvatarText}>{pro.name.charAt(0).toUpperCase()}</Text>
-                    </View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={styles.proName}>{pro.name}</Text>
-                      <Text style={styles.proEmail}>{pro.email}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.proActions}>
-                    <TouchableOpacity 
-                      style={[styles.proBtn, styles.proBtnApprove]} 
-                      onPress={async () => {
-                        const res = await approveProvider(pro.id);
-                        if (res.success) {
-                          Alert.alert("Success", "Provider approved and notified!");
-                          loadPendingProviders();
-                        } else {
-                          Alert.alert("Error", res.error);
-                        }
-                      }}
-                    >
-                      <Text style={styles.proBtnText}>Approve</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={[styles.proBtn, styles.proBtnReject]} 
-                      onPress={async () => {
-                        Alert.alert(
-                          "Reject Application",
-                          `Are you sure you want to reject and delete registration for ${pro.name}?`,
-                          [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Reject",
-                              style: "destructive",
-                              onPress: async () => {
-                                const res = await rejectProvider(pro.id);
-                                if (res.success) {
-                                  loadPendingProviders();
-                                } else {
-                                  Alert.alert("Error", res.error);
-                                }
-                              }
-                            }
-                          ]
-                        );
-                      }}
-                    >
-                      <Text style={[styles.proBtnText, { color: COLORS.danger }]}>Reject</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ))
-            )}
+      <View style={styles.mainRow}>
+        
+        {/* ================= LEFT SIDEBAR (Sidewise Navigation) ================= */}
+        <View style={styles.sidebar}>
+          {/* Logo & Brand Header */}
+          <View style={styles.sidebarHeader}>
+            <View style={styles.brandBox}>
+              <Text style={styles.brandLogoLetter}>S</Text>
+            </View>
+            <Text style={styles.brandName}>ServiceHub</Text>
           </View>
-        ) : (
-          <>
-            <Text style={styles.sectionTitle}>Existing Categories ({categories.length})</Text>
 
-            {categories.map((cat) => {
-              const isCatMenuOpen = activeMenuId === cat.id && activeMenuType === 'category';
+          {/* Navigation Items (Vertical) */}
+          <ScrollView style={styles.sidebarScroll} contentContainerStyle={styles.sidebarScrollContent}>
+            {tabs.map((t) => {
+              const isActive = activeTab === t.id;
               return (
-                <View key={cat.id} style={[styles.categoryCard, isCatMenuOpen && { zIndex: 100 }]}>
-                  <View style={[styles.catHeader, isCatMenuOpen && { zIndex: 100 }]}>
-                    <View style={[styles.catIconBox, { backgroundColor: cat.colorLight, overflow: 'hidden' }]}>
-                      {cat.imageUrl ? (
-                        <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                      ) : (
-                        <Text style={styles.catEmoji}>{cat.icon}</Text>
-                      )}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.catName}>{cat.name}</Text>
-                      <Text style={styles.catSlug}>slug: {cat.slug} | dbId: {cat.id}</Text>
-                    </View>
-                    <View style={[styles.badge, cat.popular && styles.badgePopular]}>
-                      <Text style={[styles.badgeText, cat.popular && styles.badgeTextPopular]}>
-                        {cat.popular ? 'Popular' : 'Standard'}
-                      </Text>
-                    </View>
-                    <View style={{ position: 'relative', zIndex: 10 }}>
-                      <TouchableOpacity onPress={() => toggleMenu('category', cat.id)} style={styles.dotsBtn}>
-                        <Text style={styles.dotsIcon}>⋮</Text>
-                      </TouchableOpacity>
-                      {isCatMenuOpen && (
-                        <View style={styles.dropdownMenu}>
-                          <TouchableOpacity 
-                            style={styles.dropdownItem} 
-                            onPress={() => {
-                              setActiveMenuId(null);
-                              setActiveMenuType(null);
-                              navigation.navigate('CreateCategory', { category: cat });
-                            }}
-                          >
-                            <Text style={styles.dropdownText}>✏️ Edit</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity 
-                            style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
-                            onPress={() => {
-                              setActiveMenuId(null);
-                              setActiveMenuType(null);
-                              confirmDeleteCategory(cat);
-                            }}
-                          >
-                            <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-
-                  <View style={styles.serviceList}>
-                    <Text style={styles.serviceHeader}>SERVICES AVAILABLE</Text>
-                    {(!cat.services || cat.services.length === 0) && (
-                      <Text style={{ fontSize: 13, color: COLORS.textMuted, fontStyle: 'italic' }}>No services added yet</Text>
-                    )}
-                    {cat.services && cat.services.map((srv) => {
-                      const isSrvMenuOpen = activeMenuId === srv.id && activeMenuType === 'service';
-                      return (
-                        <View key={srv.id} style={[styles.serviceRow, isSrvMenuOpen && { zIndex: 100 }]}>
-                          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                            <Text style={styles.serviceName}>{srv.name}</Text>
-                          </View>
-                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Text style={styles.servicePrice}>₹{srv.price}/{srv.unit}</Text>
-                            <View style={{ position: 'relative', zIndex: 10 }}>
-                              <TouchableOpacity onPress={() => toggleMenu('service', srv.id)} style={styles.dotsServiceBtn}>
-                                <Text style={styles.dotsIconSmall}>⋮</Text>
-                              </TouchableOpacity>
-                              {isSrvMenuOpen && (
-                                <View style={styles.dropdownMenu}>
-                                  <TouchableOpacity 
-                                    style={styles.dropdownItem} 
-                                    onPress={() => {
-                                      setActiveMenuId(null);
-                                      setActiveMenuType(null);
-                                      navigation.navigate('CreateService', { service: srv });
-                                    }}
-                                  >
-                                    <Text style={styles.dropdownText}>✏️ Edit</Text>
-                                  </TouchableOpacity>
-                                  <TouchableOpacity 
-                                    style={[styles.dropdownItem, { borderTopWidth: 1, borderColor: COLORS.border }]} 
-                                    onPress={() => {
-                                      setActiveMenuId(null);
-                                      setActiveMenuType(null);
-                                      confirmDeleteService(srv);
-                                    }}
-                                  >
-                                    <Text style={[styles.dropdownText, { color: COLORS.danger }]}>🗑️ Delete</Text>
-                                  </TouchableOpacity>
-                                </View>
-                              )}
-                            </View>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
+                <TouchableOpacity
+                  key={t.id}
+                  style={[styles.sidebarTabBtn, isActive && styles.sidebarTabBtnActive]}
+                  onPress={() => setActiveTab(t.id)}
+                >
+                  <Text style={[styles.sidebarTabIcon, isActive && styles.sidebarTabIconActive]}>
+                    {t.icon}
+                  </Text>
+                  <Text style={[styles.sidebarTabText, isActive && styles.sidebarTabTextActive]}>
+                    {t.label}
+                  </Text>
+                </TouchableOpacity>
               );
             })}
-          </>
-        )}
-        <View style={{ height: 40 }} />
-      </ScrollView>
+          </ScrollView>
 
+          {/* Bottom Back Button */}
+          <View style={styles.sidebarFooter}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Profile' })}
+              style={styles.backBtn}
+            >
+              <Text style={styles.backIcon}>← Back to App</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ================= RIGHT CONTENT AREA ================= */}
+        <View style={styles.contentColumn}>
+          {/* Top Header Actions */}
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <Text style={styles.headerTitle}>
+                {tabs.find((t) => t.id === activeTab)?.label}
+              </Text>
+            </View>
+
+            <View style={styles.headerActions}>
+              <TouchableOpacity onPress={() => setNotifVisible(true)} style={styles.actionIconBtn}>
+                <Text style={{ fontSize: 16 }}>🔔</Text>
+                <View style={styles.notifDot} />
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={() => setProfileVisible(true)} style={styles.profileBtn}>
+                <Image source={{ uri: 'https://i.pravatar.cc/150?img=12' }} style={styles.profileAvatar} />
+                <View style={styles.profileTextWrapper}>
+                  <Text style={styles.profileName}>Alex Morgan</Text>
+                  <Text style={styles.profileRole}>Super Admin</Text>
+                </View>
+                <Text style={styles.dropdownArrow}>▼</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Main Body content */}
+          <View style={styles.body}>
+            {activeTab === 'overview' && <OverviewTab />}
+            {activeTab === 'users' && <UsersTab />}
+            {activeTab === 'pros' && <ProsTab />}
+            {activeTab === 'jobs' && <JobsTab />}
+            {activeTab === 'categories' && (
+              <CategoriesTab
+                confirmDeleteCategory={confirmDeleteCategory}
+                confirmDeleteService={confirmDeleteService}
+              />
+            )}
+            {activeTab === 'support' && <SupportTab />}
+          </View>
+        </View>
+
+      </View>
+
+      {/* Delete Confirmation Modal */}
       <Modal
         visible={deleteConfirmVisible}
         transparent={true}
@@ -325,7 +164,7 @@ export default function AdminDashboardScreen({ route, navigation }) {
                 ? `Are you sure you want to delete category "${deleteTarget?.data?.name}"? This will also delete all its service items.`
                 : `Are you sure you want to delete service "${deleteTarget?.data?.name}"?`}
             </Text>
-            
+
             <View style={styles.confirmActions}>
               <TouchableOpacity
                 style={[styles.confirmBtn, styles.confirmBtnCancel]}
@@ -342,14 +181,15 @@ export default function AdminDashboardScreen({ route, navigation }) {
                   if (target.type === 'category') {
                     const res = await deleteCategory(target.data.id);
                     if (!res.success) {
-                      Alert.alert("Error", "Could not delete category");
+                      Alert.alert('Error', 'Could not delete category');
                     }
                   } else {
                     const res = await deleteService(target.data.id);
                     if (!res.success) {
-                      Alert.alert("Error", "Could not delete service");
+                      Alert.alert('Error', 'Could not delete service');
                     }
                   }
+                  // Let CategoriesTab trigger its own refresh
                 }}
               >
                 <Text style={styles.confirmBtnTextDelete}>Delete</Text>
@@ -359,221 +199,298 @@ export default function AdminDashboardScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {toast && (
-        <View style={styles.toastContainer}>
-          <Text style={styles.toastText}>✅ {toast}</Text>
-        </View>
-      )}
+      {/* Mock Notification Modal */}
+      <Modal visible={notifVisible} transparent animationType="fade" onRequestClose={() => setNotifVisible(false)}>
+        <TouchableOpacity style={styles.modalBackdrop} onPress={() => setNotifVisible(false)}>
+          <View style={[styles.dropdownBox, { right: 180, top: 60 }]}>
+            <Text style={styles.dropdownHeader}>Notifications</Text>
+            <View style={styles.dropdownDivider} />
+            <Text style={styles.dropdownMsg}>📢 New provider verification pending</Text>
+            <Text style={styles.dropdownMsg}>💬 Customer Leo opened a support ticket</Text>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
+      {/* Mock Profile Modal */}
+      <Modal visible={profileVisible} transparent animationType="fade" onRequestClose={() => setProfileVisible(false)}>
+        <TouchableOpacity style={styles.modalBackdrop} onPress={() => setProfileVisible(false)}>
+          <View style={[styles.dropdownBox, { right: 10, top: 60 }]}>
+            <Text style={styles.dropdownHeader}>Alex Morgan</Text>
+            <View style={styles.dropdownDivider} />
+            <TouchableOpacity
+              onPress={() => {
+                setProfileVisible(false);
+                navigation.navigate('MainTabs', { screen: 'Profile' });
+              }}
+            >
+              <Text style={styles.dropdownMsg}>👤 My Account</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={async () => {
+              setProfileVisible(false);
+              await AsyncStorage.removeItem('@adminLoggedIn');
+              navigation.replace('AdminLogin');
+            }}>
+              <Text style={[styles.dropdownMsg, { color: ADMIN_COLORS.danger }]}>🚪 Logout</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bgSoft },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    padding: SPACING.md, backgroundColor: COLORS.bg, borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
-  backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  backIcon: { fontSize: 24, color: COLORS.textPrimary },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary },
-  container: { padding: SPACING.md },
-  actionsRow: { flexDirection: 'row', gap: SPACING.md, marginBottom: SPACING.xl },
-  actionBtn: {
-    flex: 1, backgroundColor: COLORS.primaryLight, padding: SPACING.md,
-    borderRadius: RADIUS.md, alignItems: 'center', borderWidth: 1, borderColor: COLORS.primary + '40',
-  },
-  actionIcon: { fontSize: 24, marginBottom: 4 },
-  actionText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: COLORS.textPrimary, marginBottom: SPACING.md },
-  categoryCard: {
-    backgroundColor: COLORS.bg, borderRadius: RADIUS.md, padding: SPACING.md,
-    marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.border, ...SHADOW.sm,
-  },
-  catHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: SPACING.md },
-  catIconBox: { width: 48, height: 48, borderRadius: RADIUS.md, justifyContent: 'center', alignItems: 'center' },
-  catEmoji: { fontSize: 24 },
-  catName: { fontSize: 16, fontWeight: '700', color: COLORS.textPrimary },
-  catSlug: { fontSize: 12, color: COLORS.textMuted, marginTop: 2, fontFamily: 'Courier' },
-  badge: { backgroundColor: COLORS.bgSoft, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4 },
-  badgeText: { fontSize: 10, fontWeight: '700', color: COLORS.textSecondary },
-  badgePopular: { backgroundColor: '#FFF0F0' },
-  badgeTextPopular: { color: COLORS.danger },
-  serviceList: { backgroundColor: COLORS.bgSoft, borderRadius: RADIUS.sm, padding: SPACING.sm },
-  serviceHeader: { fontSize: 12, fontWeight: '700', color: COLORS.textSecondary, marginBottom: 8 },
-  serviceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  serviceName: { fontSize: 13, color: COLORS.textPrimary },
-  servicePrice: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginRight: 8 },
-  dotsBtn: { paddingHorizontal: 12, paddingVertical: 6, marginLeft: 8 },
-  dotsIcon: { fontSize: 22, fontWeight: '900', color: COLORS.textSecondary },
-  dotsServiceBtn: { paddingHorizontal: 10, paddingVertical: 4 },
-  dotsIconSmall: { fontSize: 16, fontWeight: '900', color: COLORS.textMuted },
-  dropdownMenu: {
-    position: 'absolute',
-    top: 36,
-    right: 0,
-    backgroundColor: '#fff',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    width: 100,
-    zIndex: 100,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  dropdownItem: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  dropdownText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  confirmOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center',
-  },
-  confirmBox: {
-    width: '90%', maxWidth: 340,
-    backgroundColor: '#fff', borderRadius: RADIUS.lg,
-    padding: SPACING.lg, alignItems: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15, shadowRadius: 15, elevation: 10,
-  },
-  confirmEmoji: { fontSize: 32, marginBottom: SPACING.sm },
-  confirmTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 8 },
-  confirmMsg: { fontSize: 14, color: COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
-  confirmActions: { flexDirection: 'row', gap: 12, width: '100%' },
-  confirmBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
-  confirmBtnCancel: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border },
-  confirmBtnDelete: { backgroundColor: '#fa5252' },
-  confirmBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700', fontSize: 14 },
-  confirmBtnTextDelete: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  toastContainer: {
-    position: 'absolute', bottom: 40, alignSelf: 'center',
-    backgroundColor: '#ebfbee', paddingVertical: 10, paddingHorizontal: 20,
-    borderRadius: RADIUS.full, borderWidth: 1, borderColor: '#d3f9d8',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05, shadowRadius: 8, elevation: 3, zIndex: 100,
-  },
-  toastText: { color: '#2b8a3e', fontSize: 13, fontWeight: '700' },
-  tabsRow: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.bgSoft,
-    borderRadius: RADIUS.md,
-    padding: 4,
-    marginVertical: SPACING.md,
-  },
-  tabBtn: {
+  safe: {
     flex: 1,
-    paddingVertical: 10,
+    backgroundColor: ADMIN_COLORS.bgSoft,
+  },
+  mainRow: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  
+  // ================= SIDEBAR STYLES =================
+  sidebar: {
+    width: 240,
+    backgroundColor: ADMIN_COLORS.bgCard,
+    borderRightWidth: 1,
+    borderRightColor: ADMIN_COLORS.border,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  sidebarHeader: {
+    height: 64,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: RADIUS.md - 2,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: ADMIN_COLORS.border,
   },
-  tabBtnActive: {
-    backgroundColor: '#fff',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1, shadowRadius: 4, elevation: 2,
+  brandBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    backgroundColor: ADMIN_COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  tabText: {
+  brandLogoLetter: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  brandName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: ADMIN_COLORS.textPrimary,
+    marginLeft: 10,
+  },
+  sidebarScroll: {
+    flex: 1,
+  },
+  sidebarScrollContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 20,
+    gap: 6,
+  },
+  sidebarTabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: 'transparent',
+  },
+  sidebarTabBtnActive: {
+    backgroundColor: ADMIN_COLORS.primaryLight,
+  },
+  sidebarTabIcon: {
+    fontSize: 16,
+    marginRight: 12,
+  },
+  sidebarTabIconActive: {
+    fontWeight: 'bold',
+  },
+  sidebarTabText: {
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ADMIN_COLORS.textSecondary,
   },
-  tabTextActive: {
-    color: COLORS.primary,
+  sidebarTabTextActive: {
+    color: ADMIN_COLORS.primary,
     fontWeight: '700',
   },
-  emptyBox: {
-    backgroundColor: COLORS.bgSoft,
-    borderRadius: RADIUS.lg,
-    padding: 30,
+  sidebarFooter: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: ADMIN_COLORS.border,
+  },
+  backBtn: {
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: ADMIN_COLORS.bgSoft,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: SPACING.md,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ADMIN_COLORS.border,
   },
-  emptyEmoji: {
-    fontSize: 32,
-    marginBottom: 8,
+  backIcon: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ADMIN_COLORS.textSecondary,
   },
-  emptyText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
+
+  // ================= CONTENT COLUMN STYLES =================
+  contentColumn: {
+    flex: 1,
+    backgroundColor: ADMIN_COLORS.bg,
+    flexDirection: 'column',
   },
-  proCard: {
-    backgroundColor: '#fff',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05, shadowRadius: 6, elevation: 2,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    height: 64,
+    backgroundColor: ADMIN_COLORS.bgCard,
+    borderBottomWidth: 1,
+    borderBottomColor: ADMIN_COLORS.border,
   },
-  proInfo: {
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  proAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: COLORS.primaryLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  proAvatarText: {
+  headerTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: ADMIN_COLORS.textPrimary,
   },
-  proName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  proEmail: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  proActions: {
+  headerActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: SPACING.sm,
-  },
-  proBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
     alignItems: 'center',
+    gap: SPACING.md,
+  },
+  actionIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
     justifyContent: 'center',
-  },
-  proBtnApprove: {
-    backgroundColor: COLORS.primary,
-  },
-  proBtnReject: {
-    backgroundColor: '#FFF0F0',
+    alignItems: 'center',
+    backgroundColor: ADMIN_COLORS.bgSoft,
+    position: 'relative',
     borderWidth: 1,
-    borderColor: COLORS.danger + '30',
+    borderColor: ADMIN_COLORS.border,
   },
-  proBtnText: {
-    fontSize: 14,
+  notifDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: ADMIN_COLORS.danger,
+    borderWidth: 1.5,
+    borderColor: ADMIN_COLORS.bgSoft,
+  },
+  profileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 4,
+    borderRadius: 8,
+    backgroundColor: ADMIN_COLORS.bgSoft,
+    borderWidth: 1,
+    borderColor: ADMIN_COLORS.border,
+  },
+  profileAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  profileTextWrapper: {
+    marginLeft: 8,
+    marginRight: 6,
+  },
+  profileName: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#fff',
+    color: ADMIN_COLORS.textPrimary,
+  },
+  profileRole: {
+    fontSize: 10,
+    color: ADMIN_COLORS.textMuted,
+  },
+  dropdownArrow: {
+    fontSize: 9,
+    color: ADMIN_COLORS.textMuted,
+    marginLeft: 4,
+    marginRight: 4,
+  },
+  body: {
+    flex: 1,
+    paddingHorizontal: SPACING.md,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: 13,
+    color: ADMIN_COLORS.textSecondary,
+    marginTop: SPACING.sm,
+  },
+  confirmOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  confirmBox: {
+    width: '90%',
+    maxWidth: 340,
+    backgroundColor: ADMIN_COLORS.bgCard,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: ADMIN_COLORS.border,
+    ...SHADOW.md,
+  },
+  confirmEmoji: { fontSize: 32, marginBottom: SPACING.sm },
+  confirmTitle: { fontSize: 16, fontWeight: '850', color: ADMIN_COLORS.textPrimary, marginBottom: 8 },
+  confirmMsg: { fontSize: 13, color: ADMIN_COLORS.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
+  confirmActions: { flexDirection: 'row', gap: 12, width: '100%' },
+  confirmBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
+  confirmBtnCancel: { backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border },
+  confirmBtnDelete: { backgroundColor: ADMIN_COLORS.danger },
+  confirmBtnTextCancel: { color: ADMIN_COLORS.textSecondary, fontWeight: '700', fontSize: 13 },
+  confirmBtnTextDelete: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  dropdownBox: {
+    position: 'absolute',
+    width: 250,
+    backgroundColor: ADMIN_COLORS.bgCard,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: ADMIN_COLORS.border,
+    padding: SPACING.md,
+    ...SHADOW.md,
+  },
+  dropdownHeader: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: ADMIN_COLORS.textPrimary,
+  },
+  dropdownDivider: {
+    height: 1,
+    backgroundColor: ADMIN_COLORS.border,
+    marginVertical: SPACING.sm,
+  },
+  dropdownMsg: {
+    fontSize: 12,
+    color: ADMIN_COLORS.textSecondary,
+    paddingVertical: 6,
   },
 });

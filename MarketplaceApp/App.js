@@ -54,6 +54,7 @@ import OTPVerificationScreen from './src/screens/booking/OTPVerificationScreen';
 import ChatScreen from './src/screens/chat/ChatScreen';
 
 // Admin
+import AdminLoginScreen from './src/screens/admin/AdminLoginScreen';
 import AdminDashboardScreen from './src/screens/admin/AdminDashboardScreen';
 import CreateCategoryScreen from './src/screens/admin/CreateCategoryScreen';
 import CreateServiceScreen from './src/screens/admin/CreateServiceScreen';
@@ -149,6 +150,7 @@ const linking = {
       ActiveBooking: 'active-booking',
       Chat: 'chat',
       SavedAddresses: 'profile/addresses',
+      AdminLogin: 'admin/login',
       AdminDashboard: 'admin',
       CreateCategory: 'admin/category/new',
       CreateService: 'admin/service/new',
@@ -172,6 +174,12 @@ function AppNavigator() {
   return (
     <NavigationContainer linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+        {/* Admin Screens (Decoupled from standard app auth checks) */}
+        <Stack.Screen name="AdminLogin" component={AdminLoginScreen} />
+        <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+        <Stack.Screen name="CreateCategory" component={CreateCategoryScreen} />
+        <Stack.Screen name="CreateService" component={CreateServiceScreen} />
+
         {!currentUser ? (
           !onboarded ? (
             <Stack.Screen name="Onboarding">
@@ -199,11 +207,6 @@ function AppNavigator() {
             <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="TrackingScreen" component={TrackingScreen} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
-            
-            {/* Admin Screens */}
-            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-            <Stack.Screen name="CreateCategory" component={CreateCategoryScreen} />
-            <Stack.Screen name="CreateService" component={CreateServiceScreen} />
           </>
         )}
       </Stack.Navigator>

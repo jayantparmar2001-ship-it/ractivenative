@@ -187,20 +187,6 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Admin Tools */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Admin</Text>
-          <View style={styles.menuCard}>
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => navigation.navigate('AdminDashboard')}
-            >
-              <Text style={styles.menuIcon}>⚙️</Text>
-              <Text style={styles.menuLabel}>Admin Dashboard</Text>
-              <Text style={styles.menuArrow}>›</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
 
         {/* Sign out */}
         <View style={styles.section}>

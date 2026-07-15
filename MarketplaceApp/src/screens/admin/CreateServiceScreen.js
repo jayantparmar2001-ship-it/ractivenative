@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
   TouchableOpacity, TextInput, Alert, ActivityIndicator,
-  Image, Platform
+  Image, Platform, Switch
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
-import { COLORS, SPACING, RADIUS } from '../../components/theme';
+import { ADMIN_COLORS, SPACING, RADIUS } from '../../components/theme';
 import { API_BASE_URL } from '../../config/env';
 
 export default function CreateServiceScreen({ route, navigation }) {
@@ -75,6 +75,7 @@ export default function CreateServiceScreen({ route, navigation }) {
     desc: editTarget?.desc || '',
     price: editTarget?.price ? String(editTarget.price) : '0',
     unit: editTarget?.unit || 'job',
+    active: editTarget?.active ?? true,
   });
 
   const updateForm = (key, value) => setFormData(prev => ({ ...prev, [key]: value }));
@@ -105,6 +106,7 @@ export default function CreateServiceScreen({ route, navigation }) {
       data.append('desc', formData.desc);
       data.append('price', String(parseInt(formData.price) || 0));
       data.append('unit', formData.unit);
+      data.append('active', String(formData.active));
 
       // Distinguish between new files and existing URLs
       selectedImages.forEach((item) => {
@@ -118,16 +120,16 @@ export default function CreateServiceScreen({ route, navigation }) {
       const url = isEdit 
         ? `${API_BASE_URL}/services/${editTarget.id}` 
         : `${API_BASE_URL}/services/category/${selectedCatId}`;
-        
+
       const response = await fetch(url, {
         method: isEdit ? 'PUT' : 'POST',
         body: data
       });
 
       if (!response.ok) throw new Error(isEdit ? 'Failed to update service' : 'Failed to create service');
-      
-      await fetchCategories(); // Refresh global state to get new/updated service
-      navigation.navigate('AdminDashboard', { toastMessage: isEdit ? 'Service item updated successfully!' : 'Service item created successfully!' });
+
+      await fetchCategories(); // Refresh global state
+      navigation.navigate('AdminDashboard', { toastMessage: isEdit ? 'Service updated successfully!' : 'Service created successfully!' });
     } catch (error) {
       console.error(error);
       showMsg('Error', isEdit ? 'Could not update service' : 'Could not create service');
@@ -148,61 +150,60 @@ export default function CreateServiceScreen({ route, navigation }) {
 
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         
+        {/* Category Selector (Pills) */}
         {!isEdit && (
           <View style={styles.formGroup}>
             <Text style={styles.label}>Select Category</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row' }}>
-              {categories.map(cat => (
-                <TouchableOpacity 
-                  key={cat.id}
-                  style={[
-                    styles.catPill, 
-                    selectedCatId === cat.id && styles.catPillSelected
-                  ]}
-                  onPress={() => setSelectedCatId(cat.id)}
-                >
-                  <Text style={[
-                    styles.catPillText, 
-                    selectedCatId === cat.id && styles.catPillTextSelected
-                  ]}>
-                    {cat.icon} {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', paddingVertical: 4 }}>
+              {categories.map((c) => {
+                const isSelected = selectedCatId === c.id;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.catPill, isSelected && styles.catPillSelected]}
+                    onPress={() => setSelectedCatId(c.id)}
+                  >
+                    <Text style={[styles.catPillText, isSelected && styles.catPillTextSelected]}>
+                      {c.icon} {c.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         )}
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Service Name</Text>
-          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Ceiling Fan Installation" />
+          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Deep Cleaning" placeholderTextColor={ADMIN_COLORS.textMuted} />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Slug (Unique ID)</Text>
-          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. ceiling-fan-install" autoCapitalize="none" />
+          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. deep-cleaning" placeholderTextColor={ADMIN_COLORS.textMuted} autoCapitalize="none" />
         </View>
 
+        {/* Multi-image preview and upload */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Service Images (Multiple)</Text>
-          {selectedImages && selectedImages.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginBottom: 10 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
-              {selectedImages.map((file, idx) => (
-                <View key={idx} style={{ width: 80, height: 80, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border, position: 'relative' }}>
-                  <Image source={{ uri: getPreviewUrl(file) }} style={{ width: '100%', height: '100%' }} />
+          <Text style={styles.label}>Service Gallery Images</Text>
+          {selectedImages.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 6, marginBottom: 8 }}>
+              {selectedImages.map((img, idx) => (
+                <View key={idx} style={{ position: 'relative', width: 80, height: 80, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: ADMIN_COLORS.border }}>
+                  <Image source={{ uri: getPreviewUrl(img) }} style={{ width: '100%', height: '100%' }} />
                   <TouchableOpacity
                     onPress={() => removeImage(idx)}
-                    style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center' }}
+                    style={{ position: 'absolute', top: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.6)', width: 20, height: 20, borderRadius: 10, justifyContent: 'center', alignItems: 'center' }}
                   >
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: 'bold' }}>✕</Text>
                   </TouchableOpacity>
                 </View>
               ))}
               <TouchableOpacity
                 onPress={pickAndAppendImages}
-                style={{ width: 80, height: 80, borderRadius: 8, borderStyle: 'dashed', borderWidth: 2, borderColor: COLORS.border, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bgSoft }}
+                style={{ width: 80, height: 80, borderRadius: 8, borderStyle: 'dashed', borderWidth: 2, borderColor: ADMIN_COLORS.border, justifyContent: 'center', alignItems: 'center', backgroundColor: ADMIN_COLORS.bgSoft }}
               >
-                <Text style={{ fontSize: 24, color: COLORS.textSecondary, fontWeight: '300' }}>+</Text>
+                <Text style={{ fontSize: 24, color: ADMIN_COLORS.textSecondary, fontWeight: '300' }}>+</Text>
               </TouchableOpacity>
             </ScrollView>
           ) : null}
@@ -219,7 +220,7 @@ export default function CreateServiceScreen({ route, navigation }) {
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Description</Text>
-          <TextInput style={[styles.input, { height: 80, textAlignVertical: 'top' }]} value={formData.desc} onChangeText={t => updateForm('desc', t)} placeholder="Describe what is included in the service" multiline />
+          <TextInput style={[styles.input, { height: 80, textAlignVertical: 'top' }]} value={formData.desc} onChangeText={t => updateForm('desc', t)} placeholder="Describe what is included in the service" placeholderTextColor={ADMIN_COLORS.textMuted} multiline />
         </View>
 
         <View style={styles.row}>
@@ -229,12 +230,17 @@ export default function CreateServiceScreen({ route, navigation }) {
           </View>
           <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
             <Text style={styles.label}>Unit</Text>
-            <TextInput style={styles.input} value={formData.unit} onChangeText={t => updateForm('unit', t)} placeholder="job, hr, visit" />
+            <TextInput style={styles.input} value={formData.unit} onChangeText={t => updateForm('unit', t)} placeholder="job, hr, visit" placeholderTextColor={ADMIN_COLORS.textMuted} />
           </View>
         </View>
 
+        <View style={styles.switchRow}>
+          <Text style={styles.label}>Is Active?</Text>
+          <Switch value={formData.active} onValueChange={v => updateForm('active', v)} trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }} />
+        </View>
+
         <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Service</Text>}
+          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{isEdit ? 'Save Changes' : 'Save Service'}</Text>}
         </TouchableOpacity>
 
       </ScrollView>
@@ -243,25 +249,26 @@ export default function CreateServiceScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  safe: { flex: 1, backgroundColor: ADMIN_COLORS.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md, backgroundColor: ADMIN_COLORS.bgCard, borderBottomWidth: 1, borderBottomColor: ADMIN_COLORS.border },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  backIcon: { fontSize: 24, color: COLORS.textPrimary },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary },
+  backIcon: { fontSize: 24, color: ADMIN_COLORS.textPrimary },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: ADMIN_COLORS.textPrimary },
   container: { padding: SPACING.md },
   formGroup: { marginBottom: SPACING.md },
-  label: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 8 },
-  input: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, padding: SPACING.md, fontSize: 15, color: COLORS.textPrimary },
+  label: { fontSize: 13, fontWeight: '600', color: ADMIN_COLORS.textSecondary, marginBottom: 8 },
+  input: { backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border, borderRadius: RADIUS.md, padding: SPACING.md, fontSize: 15, color: ADMIN_COLORS.textPrimary },
   row: { flexDirection: 'row' },
-  catPill: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.full, paddingHorizontal: 16, paddingVertical: 8, marginRight: 8 },
-  catPillSelected: { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primary },
-  catPillText: { fontSize: 14, color: COLORS.textPrimary, fontWeight: '600' },
-  catPillTextSelected: { color: COLORS.primary },
-  submitBtn: { backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACING.xl },
+  catPill: { backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border, borderRadius: RADIUS.full, paddingHorizontal: 16, paddingVertical: 8, marginRight: 8 },
+  catPillSelected: { backgroundColor: ADMIN_COLORS.primaryLight, borderColor: ADMIN_COLORS.primary },
+  catPillText: { fontSize: 14, color: ADMIN_COLORS.textPrimary, fontWeight: '600' },
+  catPillTextSelected: { color: ADMIN_COLORS.primary },
+  submitBtn: { backgroundColor: ADMIN_COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACING.xl },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   uploadBtn: {
-    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
+    backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border,
     borderRadius: RADIUS.md, padding: SPACING.md, alignItems: 'center', justifyContent: 'center',
   },
-  uploadBtnText: { color: COLORS.textPrimary, fontWeight: '700', fontSize: 14 },
+  uploadBtnText: { color: ADMIN_COLORS.textPrimary, fontWeight: '700', fontSize: 14 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md, paddingVertical: SPACING.sm },
 });

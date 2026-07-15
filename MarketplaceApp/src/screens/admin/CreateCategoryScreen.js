@@ -5,7 +5,7 @@ import {
   Image, Platform
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
-import { COLORS, SPACING, RADIUS } from '../../components/theme';
+import { ADMIN_COLORS, SPACING, RADIUS } from '../../components/theme';
 import { API_BASE_URL } from '../../config/env';
 
 export default function CreateCategoryScreen({ route, navigation }) {
@@ -53,6 +53,7 @@ export default function CreateCategoryScreen({ route, navigation }) {
     basePrice: editTarget?.basePrice ? String(editTarget.basePrice) : '0',
     unit: editTarget?.unit || 'job',
     popular: editTarget?.popular || false,
+    active: editTarget?.active ?? true,
     eta: editTarget?.eta || '30 min',
   });
 
@@ -85,6 +86,7 @@ export default function CreateCategoryScreen({ route, navigation }) {
       data.append('basePrice', String(parseInt(formData.basePrice) || 0));
       data.append('unit', formData.unit);
       data.append('popular', String(formData.popular));
+      data.append('active', String(formData.active));
       data.append('eta', formData.eta);
 
       if (isEdit) {
@@ -129,71 +131,39 @@ export default function CreateCategoryScreen({ route, navigation }) {
         
         <View style={styles.formGroup}>
           <Text style={styles.label}>Name</Text>
-          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Pest Control" />
+          <TextInput style={styles.input} value={formData.name} onChangeText={t => updateForm('name', t)} placeholder="e.g. Pest Control" placeholderTextColor={ADMIN_COLORS.textMuted} />
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Slug (Unique ID)</Text>
-          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. pest-control" autoCapitalize="none" />
+          <TextInput style={styles.input} value={formData.slug} onChangeText={t => updateForm('slug', t)} placeholder="e.g. pest-control" placeholderTextColor={ADMIN_COLORS.textMuted} autoCapitalize="none" />
         </View>
 
         <View style={styles.row}>
           <View style={[styles.formGroup, { flex: 1 }]}>
             <Text style={styles.label}>Emoji Icon</Text>
-            <TextInput style={styles.input} value={formData.icon} onChangeText={t => updateForm('icon', t)} />
+            <TextInput style={styles.input} value={formData.icon} onChangeText={t => updateForm('icon', t)} placeholder="📦" placeholderTextColor={ADMIN_COLORS.textMuted} />
           </View>
-          <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
-            <Text style={styles.label}>ETA</Text>
-            <TextInput style={styles.input} value={formData.eta} onChangeText={t => updateForm('eta', t)} placeholder="e.g. 10 min" />
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          <View style={[styles.formGroup, { flex: 1 }]}>
-            <Text style={styles.label}>Color (Hex)</Text>
-            <TextInput style={styles.input} value={formData.color} onChangeText={t => updateForm('color', t)} autoCapitalize="none" />
-          </View>
-          <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
-            <Text style={styles.label}>Light Color (Hex)</Text>
-            <TextInput style={styles.input} value={formData.colorLight} onChangeText={t => updateForm('colorLight', t)} autoCapitalize="none" />
+          <View style={[styles.formGroup, { flex: 2, marginLeft: SPACING.md }]}>
+            <Text style={styles.label}>Main Color (HEX)</Text>
+            <TextInput style={styles.input} value={formData.color} onChangeText={t => updateForm('color', t)} placeholder="#FF6B6B" placeholderTextColor={ADMIN_COLORS.textMuted} autoCapitalize="none" />
           </View>
         </View>
 
+        {/* Image upload section */}
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Category Icon Image</Text>
+          <Text style={styles.label}>Category Banner Image</Text>
           {getPreviewUrl(selectedImage) ? (
-            <View style={{ width: 80, height: 80, position: 'relative', marginTop: 4 }}>
-              <TouchableOpacity 
-                activeOpacity={0.8}
-                onPress={pickImage}
-                style={{ width: '100%', height: '100%', borderRadius: RADIUS.md, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border }}
-              >
-                <Image source={{ uri: getPreviewUrl(selectedImage) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-              </TouchableOpacity>
+            <View style={{ position: 'relative', width: '100%', height: 150, borderRadius: RADIUS.md, overflow: 'hidden', borderWidth: 1, borderColor: ADMIN_COLORS.border }}>
+              <Image source={{ uri: getPreviewUrl(selectedImage) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               <TouchableOpacity
                 onPress={() => {
                   setSelectedImage(null);
                   setIsImageDeleted(true);
                 }}
-                style={{
-                  position: 'absolute',
-                  top: -8,
-                  right: -8,
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: COLORS.danger,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.2,
-                  shadowRadius: 3,
-                  elevation: 4,
-                  zIndex: 20,
-                }}
+                style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.6)', width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' }}
               >
-                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>✕</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -205,13 +175,13 @@ export default function CreateCategoryScreen({ route, navigation }) {
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Description</Text>
-          <TextInput style={styles.input} value={formData.description} onChangeText={t => updateForm('description', t)} placeholder="Short description" />
+          <TextInput style={styles.input} value={formData.description} onChangeText={t => updateForm('description', t)} placeholder="Short description" placeholderTextColor={ADMIN_COLORS.textMuted} />
         </View>
 
         <View style={styles.row}>
           <View style={[styles.formGroup, { flex: 1 }]}>
             <Text style={styles.label}>Pricing Type</Text>
-            <TextInput style={styles.input} value={formData.pricingType} onChangeText={t => updateForm('pricingType', t)} placeholder="fixed or hourly" />
+            <TextInput style={styles.input} value={formData.pricingType} onChangeText={t => updateForm('pricingType', t)} placeholder="fixed or hourly" placeholderTextColor={ADMIN_COLORS.textMuted} />
           </View>
           <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
             <Text style={styles.label}>Base Price (₹)</Text>
@@ -219,13 +189,18 @@ export default function CreateCategoryScreen({ route, navigation }) {
           </View>
           <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
             <Text style={styles.label}>Unit</Text>
-            <TextInput style={styles.input} value={formData.unit} onChangeText={t => updateForm('unit', t)} placeholder="job, hr, visit" />
+            <TextInput style={styles.input} value={formData.unit} onChangeText={t => updateForm('unit', t)} placeholder="job, hr, visit" placeholderTextColor={ADMIN_COLORS.textMuted} />
           </View>
         </View>
 
         <View style={styles.switchRow}>
           <Text style={styles.label}>Is Popular?</Text>
-          <Switch value={formData.popular} onValueChange={v => updateForm('popular', v)} />
+          <Switch value={formData.popular} onValueChange={v => updateForm('popular', v)} trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }} />
+        </View>
+
+        <View style={styles.switchRow}>
+          <Text style={styles.label}>Is Active?</Text>
+          <Switch value={formData.active} onValueChange={v => updateForm('active', v)} trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }} />
         </View>
 
         <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>
@@ -238,22 +213,22 @@ export default function CreateCategoryScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  safe: { flex: 1, backgroundColor: ADMIN_COLORS.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: SPACING.md, backgroundColor: ADMIN_COLORS.bgCard, borderBottomWidth: 1, borderBottomColor: ADMIN_COLORS.border },
   backBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-  backIcon: { fontSize: 24, color: COLORS.textPrimary },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary },
+  backIcon: { fontSize: 24, color: ADMIN_COLORS.textPrimary },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: ADMIN_COLORS.textPrimary },
   container: { padding: SPACING.md },
   formGroup: { marginBottom: SPACING.md },
-  label: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 6 },
-  input: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md, padding: SPACING.md, fontSize: 15, color: COLORS.textPrimary },
+  label: { fontSize: 13, fontWeight: '600', color: ADMIN_COLORS.textSecondary, marginBottom: 6 },
+  input: { backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border, borderRadius: RADIUS.md, padding: SPACING.md, fontSize: 15, color: ADMIN_COLORS.textPrimary },
   row: { flexDirection: 'row' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.xl, paddingVertical: SPACING.sm },
-  submitBtn: { backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: SPACING.md, paddingVertical: SPACING.sm },
+  submitBtn: { backgroundColor: ADMIN_COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md, alignItems: 'center', marginTop: SPACING.md },
   submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   uploadBtn: {
-    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
+    backgroundColor: ADMIN_COLORS.bgSoft, borderWidth: 1, borderColor: ADMIN_COLORS.border,
     borderRadius: RADIUS.md, padding: SPACING.md, alignItems: 'center', justifyContent: 'center',
   },
-  uploadBtnText: { color: COLORS.textPrimary, fontWeight: '700', fontSize: 14 },
+  uploadBtnText: { color: ADMIN_COLORS.textPrimary, fontWeight: '700', fontSize: 14 },
 });
