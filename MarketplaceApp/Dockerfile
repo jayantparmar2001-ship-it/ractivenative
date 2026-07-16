@@ -10,7 +10,11 @@ RUN npm ci
 # Copy the rest of the application
 COPY . .
 
-# Export the Expo Web Build
+# Accept the role as a build argument (Render will pass this from Env Vars)
+ARG EXPO_PUBLIC_APP_ROLE=user
+ENV EXPO_PUBLIC_APP_ROLE=$EXPO_PUBLIC_APP_ROLE
+
+# Export the Expo Web Build using the role
 RUN npx expo export -p web
 
 # Production Stage (Nginx)
