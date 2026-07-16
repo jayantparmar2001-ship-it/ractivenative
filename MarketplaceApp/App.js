@@ -166,6 +166,7 @@ const linking = {
 function AppNavigator() {
   const { currentUser, isAuthLoading } = useApp();
   const [onboarded, setOnboarded] = useState(false);
+  const role = process.env.EXPO_PUBLIC_APP_ROLE || 'user'; // 'user', 'provider', 'admin'
 
   if (isAuthLoading) {
     return (
@@ -179,44 +180,61 @@ function AppNavigator() {
   return (
     <NavigationContainer linking={linking}>
       <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-        {/* Admin Screens (Decoupled from standard app auth checks) */}
-        <Stack.Screen name="AdminLogin" component={AdminLoginScreen} />
-        <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-        <Stack.Screen name="CreateCategory" component={CreateCategoryScreen} />
-        <Stack.Screen name="CreateService" component={CreateServiceScreen} />
-
-        {!currentUser ? (
-          !onboarded ? (
-            <Stack.Screen name="Onboarding">
-              {() => <OnboardingScreen onDone={() => setOnboarded(true)} />}
-            </Stack.Screen>
-          ) : (
-            <>
-              <Stack.Screen name="Login" component={LoginScreen} />
-              <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} options={{ animation: 'slide_from_bottom' }} />
-            </>
-          )
-        ) : currentUser.isAvailable !== undefined ? (
+        
+        {role === 'admin' && (
           <>
-            <Stack.Screen name="ProviderDashboard" component={ProviderDashboardScreen} options={{ animation: 'fade' }} />
+            <Stack.Screen name="AdminLogin" component={AdminLoginScreen} />
+            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+            <Stack.Screen name="CreateCategory" component={CreateCategoryScreen} />
+            <Stack.Screen name="CreateService" component={CreateServiceScreen} />
           </>
-        ) : (
+        )}
+
+        {role === 'provider' && (
           <>
-            <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />
-            <Stack.Screen name="ServiceOptions" component={ServiceOptionsScreen} />
-            <Stack.Screen name="BookingFlow" component={BookingFlowScreen} />
-            <Stack.Screen name="SearchingPro" component={SearchingProScreen} options={{ animation: 'fade' }} />
-            <Stack.Screen name="PaymentScreen" component={PaymentScreen} options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="BookingConfirmed" component={BookingConfirmedScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
-            <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
-            <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="TrackingScreen" component={TrackingScreen} options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
-            <Stack.Screen name="GharSevaWallet" component={GharSevaWalletScreen} />
-            <Stack.Screen name="ClaimGiftCard" component={ClaimGiftCardScreen} />
-            <Stack.Screen name="AboutUs" component={AboutUsScreen} />
-            <Stack.Screen name="TermsOfServices" component={TermsOfServicesScreen} />
-            <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+            {!currentUser ? (
+              <>
+                <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} options={{ animation: 'slide_from_bottom' }} />
+              </>
+            ) : (
+              <Stack.Screen name="ProviderDashboard" component={ProviderDashboardScreen} options={{ animation: 'fade' }} />
+            )}
+          </>
+        )}
+
+        {role === 'user' && (
+          <>
+            {!currentUser ? (
+              !onboarded ? (
+                <Stack.Screen name="Onboarding">
+                  {() => <OnboardingScreen onDone={() => setOnboarded(true)} />}
+                </Stack.Screen>
+              ) : (
+                <>
+                  <Stack.Screen name="Login" component={LoginScreen} />
+                  <Stack.Screen name="OTPVerification" component={OTPVerificationScreen} options={{ animation: 'slide_from_bottom' }} />
+                </>
+              )
+            ) : (
+              <>
+                <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />
+                <Stack.Screen name="ServiceOptions" component={ServiceOptionsScreen} />
+                <Stack.Screen name="BookingFlow" component={BookingFlowScreen} />
+                <Stack.Screen name="SearchingPro" component={SearchingProScreen} options={{ animation: 'fade' }} />
+                <Stack.Screen name="PaymentScreen" component={PaymentScreen} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="BookingConfirmed" component={BookingConfirmedScreen} options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+                <Stack.Screen name="ActiveBooking" component={BookingConfirmedScreen} />
+                <Stack.Screen name="Chat" component={ChatScreen} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="TrackingScreen" component={TrackingScreen} options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="SavedAddresses" component={SavedAddressesScreen} />
+                <Stack.Screen name="GharSevaWallet" component={GharSevaWalletScreen} />
+                <Stack.Screen name="ClaimGiftCard" component={ClaimGiftCardScreen} />
+                <Stack.Screen name="AboutUs" component={AboutUsScreen} />
+                <Stack.Screen name="TermsOfServices" component={TermsOfServicesScreen} />
+                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+              </>
+            )}
           </>
         )}
       </Stack.Navigator>
