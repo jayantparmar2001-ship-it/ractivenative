@@ -843,7 +843,12 @@ export function AppProvider({ children }) {
       if (response.ok) {
         return { success: true };
       }
-      return { success: false, error: "Failed to send OTP" };
+      try {
+        const errorData = await response.json();
+        return { success: false, error: errorData.message || "Failed to send OTP" };
+      } catch (e) {
+        return { success: false, error: "Failed to send OTP" };
+      }
     } catch (error) {
       console.error("Failed to request OTP:", error);
       return { success: false, error: error.message };

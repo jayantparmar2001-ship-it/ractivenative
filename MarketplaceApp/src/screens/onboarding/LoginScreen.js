@@ -113,7 +113,7 @@ export default function LoginScreen({ navigation }) {
       if (result.success) {
         navigation.navigate('OTPVerification', { email: email.trim(), lat, lng, name: '' });
       } else {
-        showCustomAlert("Failed to send OTP", "Failed to send OTP. Please check your network or try again.", "⚠️");
+        showCustomAlert("Failed to send OTP", result.error || "Failed to send OTP. Please check your network or try again.", "⚠️");
       }
     };
 
