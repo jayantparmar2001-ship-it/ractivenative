@@ -143,6 +143,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
     setCatSelectedImage(null);
     setClearCatImage(false);
     if (cat) {
+      const hasServices = cat.services && cat.services.length > 0;
       setCatEditTarget(cat);
       setCatForm({
         name: cat.name || '',
@@ -155,14 +156,14 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
         basePrice: cat.basePrice ? String(cat.basePrice) : '0',
         unit: cat.unit || 'job',
         popular: cat.popular || false,
-        active: cat.active ?? true
+        active: hasServices ? (cat.active ?? true) : false
       });
     } else {
       setCatEditTarget(null);
       setCatForm({
         name: '', slug: '', icon: '📦', color: '#4f46e5',
         colorLight: '#e0e7ff', description: '', pricingType: 'fixed',
-        basePrice: '0', unit: 'job', popular: false, active: true
+        basePrice: '0', unit: 'job', popular: false, active: false
       });
     }
     setCatModalVisible(true);
@@ -292,6 +293,10 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
   const handleToggleCategoryActive = async (cat) => {
     const nextActive = !cat.active;
+    if (nextActive && (!cat.services || cat.services.length === 0)) {
+      Alert.alert('Activation Denied', 'A category must have at least 1 service item before it can be activated.');
+      return;
+    }
     
     // Set loading indicator
     setTogglingCatId(cat.id);
@@ -426,9 +431,16 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 <TouchableOpacity
                   style={[
                     styles.statusPill,
-                    { backgroundColor: cat.active !== false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)' }
+                    { backgroundColor: cat.active !== false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)' },
+                    (!cat.services || cat.services.length === 0) && { opacity: 0.5 }
                   ]}
-                  onPress={() => handleToggleCategoryActive(cat)}
+                  onPress={() => {
+                    if (!cat.active && (!cat.services || cat.services.length === 0)) {
+                      Alert.alert('Activation Denied', 'A category must have at least 1 service item before it can be activated.');
+                      return;
+                    }
+                    handleToggleCategoryActive(cat);
+                  }}
                   disabled={togglingCatId === cat.id}
                 >
                   {togglingCatId === cat.id ? (
@@ -443,6 +455,12 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
               {/* Edit/Delete Actions */}
               <View style={styles.catActions}>
+                <TouchableOpacity
+                  style={[styles.actionIconBtn, { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.2)' }]}
+                  onPress={() => handleOpenSrvModal(null, cat.id)}
+                >
+                  <Text style={{ fontSize: 13 }}>➕</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.actionIconBtn}
                   onPress={() => handleOpenCatModal(cat)}
@@ -625,27 +643,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 />
               </View>
 
-              <View style={styles.formRow}>
-                <View style={[styles.formGroup, { flex: 1.2 }]}>
-                  <Text style={styles.label}>Price (₹)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={catForm.basePrice}
-                    onChangeText={(t) => setCatForm({ ...catForm, basePrice: t })}
-                    keyboardType="number-pad"
-                  />
-                </View>
-                <View style={[styles.formGroup, { flex: 1, marginLeft: 12 }]}>
-                  <Text style={styles.label}>Unit</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={catForm.unit}
-                    onChangeText={(t) => setCatForm({ ...catForm, unit: t })}
-                    placeholder="job or hr"
-                    placeholderTextColor={ADMIN_COLORS.textMuted}
-                  />
-                </View>
-              </View>
+
 
               <View style={styles.switchRow}>
                 <Text style={styles.label}>Is Popular?</Text>
@@ -656,10 +654,18 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 />
               </View>
 
-              <View style={styles.switchRow}>
-                <Text style={styles.label}>Is Active?</Text>
+              <View style={[styles.switchRow, !catEditTarget?.services?.length && { opacity: 0.6 }]}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.label}>Is Active?</Text>
+                  {!catEditTarget?.services?.length && (
+                    <Text style={{ fontSize: 10, color: ADMIN_COLORS.textMuted, marginTop: 2 }}>
+                      Requires at least 1 service to be active
+                    </Text>
+                  )}
+                </View>
                 <Switch
-                  value={catForm.active}
+                  value={catEditTarget?.services?.length ? catForm.active : false}
+                  disabled={!catEditTarget?.services?.length}
                   onValueChange={(v) => setCatForm({ ...catForm, active: v })}
                   trackColor={{ false: '#cbd5e1', true: ADMIN_COLORS.primary }}
                 />
