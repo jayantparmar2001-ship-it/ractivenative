@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Image, Switch, Alert, Modal, TextInput, ActivityIndicator, Platform
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useApp } from '../../../context/AppContext';
 import { ADMIN_COLORS, SPACING, RADIUS, SHADOW } from '../../../components/theme';
 import { API_BASE_URL } from '../../../config/env';
@@ -38,6 +39,93 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
     name: '', slug: '', desc: '', price: '0', unit: 'job', active: true
   });
 
+  // Image Upload States
+  const [catSelectedImage, setCatSelectedImage] = useState(null);
+  const [clearCatImage, setClearCatImage] = useState(false);
+  const [srvSelectedImages, setSrvSelectedImages] = useState([]);
+  const [srvExistingImages, setSrvExistingImages] = useState([]);
+  const [expandedGalleries, setExpandedGalleries] = useState({});
+
+  // Image Picking Helpers
+  const handlePickCatImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Gallery access is required to select photos.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const localUri = result.assets[0].uri;
+        const filename = localUri.split('/').pop() || 'category.jpg';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : `image/jpeg`;
+
+        setCatSelectedImage({
+          uri: localUri,
+          name: filename,
+          type,
+        });
+        setClearCatImage(false);
+      }
+    } catch (error) {
+      console.error("Image picker error:", error);
+    }
+  };
+
+  const handlePickSrvImages = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Gallery access is required to select photos.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const picked = result.assets.map(asset => {
+          const localUri = asset.uri;
+          const filename = localUri.split('/').pop() || 'service.jpg';
+          const match = /\.(\w+)$/.exec(filename);
+          const type = match ? `image/${match[1]}` : `image/jpeg`;
+          return {
+            uri: localUri,
+            name: filename,
+            type
+          };
+        });
+        setSrvSelectedImages([...srvSelectedImages, ...picked]);
+      }
+    } catch (error) {
+      console.error("Image picker error:", error);
+    }
+  };
+
+  const getUploadableFile = async (selectedFile) => {
+    if (!selectedFile) return null;
+    if (Platform.OS === 'web') {
+      try {
+        const res = await fetch(selectedFile.uri);
+        const blob = await res.blob();
+        return new File([blob], selectedFile.name, { type: selectedFile.type });
+      } catch (e) {
+        console.error("Failed to convert URI to File on Web:", e);
+        return selectedFile;
+      }
+    }
+    return selectedFile;
+  };
+
   // Sync localCategories copy with global context categories when loaded
   useEffect(() => {
     setLocalCategories(categories);
@@ -52,7 +140,10 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
   };
 
   const handleOpenCatModal = (cat = null) => {
+    setCatSelectedImage(null);
+    setClearCatImage(false);
     if (cat) {
+      const hasServices = cat.services && cat.services.length > 0;
       setCatEditTarget(cat);
       setCatForm({
         name: cat.name || '',
@@ -65,23 +156,25 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
         basePrice: cat.basePrice ? String(cat.basePrice) : '0',
         unit: cat.unit || 'job',
         popular: cat.popular || false,
-        active: cat.active ?? true
+        active: hasServices ? (cat.active ?? true) : false
       });
     } else {
       setCatEditTarget(null);
       setCatForm({
         name: '', slug: '', icon: '📦', color: '#4f46e5',
         colorLight: '#e0e7ff', description: '', pricingType: 'fixed',
-        basePrice: '0', unit: 'job', popular: false, active: true
+        basePrice: '0', unit: 'job', popular: false, active: false
       });
     }
     setCatModalVisible(true);
   };
 
   const handleOpenSrvModal = (srv = null, catId = null) => {
+    setSrvSelectedImages([]);
     if (srv) {
       setSrvEditTarget(srv);
       setSrvCategoryId(catId);
+      setSrvExistingImages(srv.images || []);
       setSrvForm({
         name: srv.name || '',
         slug: srv.slug || '',
@@ -93,6 +186,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
     } else {
       setSrvEditTarget(null);
       setSrvCategoryId(catId);
+      setSrvExistingImages([]);
       setSrvForm({
         name: '', slug: '', desc: '', price: '0', unit: 'job', active: true
       });
@@ -121,6 +215,12 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
       data.append('popular', String(catForm.popular));
       data.append('active', String(catForm.active));
       data.append('eta', '30 min');
+
+      if (catSelectedImage) {
+        const uploadFile = await getUploadableFile(catSelectedImage);
+        data.append('image', uploadFile);
+      }
+      data.append('clearImage', String(clearCatImage));
 
       const isEdit = !!catEditTarget;
       const url = isEdit
@@ -159,6 +259,17 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
       data.append('unit', srvForm.unit);
       data.append('active', String(srvForm.active));
 
+      // Append existing images that the user wants to keep
+      srvExistingImages.forEach(imgUrl => {
+        data.append('existingImages', imgUrl);
+      });
+
+      // Append new image files to upload
+      for (const imgFile of srvSelectedImages) {
+        const uploadFile = await getUploadableFile(imgFile);
+        data.append('images', uploadFile);
+      }
+
       const isEdit = !!srvEditTarget;
       const url = isEdit
         ? `${API_BASE_URL}/services/${srvEditTarget.id}`
@@ -182,6 +293,10 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
   const handleToggleCategoryActive = async (cat) => {
     const nextActive = !cat.active;
+    if (nextActive && (!cat.services || cat.services.length === 0)) {
+      Alert.alert('Activation Denied', 'A category must have at least 1 service item before it can be activated.');
+      return;
+    }
     
     // Set loading indicator
     setTogglingCatId(cat.id);
@@ -316,9 +431,16 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 <TouchableOpacity
                   style={[
                     styles.statusPill,
-                    { backgroundColor: cat.active !== false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)' }
+                    { backgroundColor: cat.active !== false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)' },
+                    (!cat.services || cat.services.length === 0) && { opacity: 0.5 }
                   ]}
-                  onPress={() => handleToggleCategoryActive(cat)}
+                  onPress={() => {
+                    if (!cat.active && (!cat.services || cat.services.length === 0)) {
+                      Alert.alert('Activation Denied', 'A category must have at least 1 service item before it can be activated.');
+                      return;
+                    }
+                    handleToggleCategoryActive(cat);
+                  }}
                   disabled={togglingCatId === cat.id}
                 >
                   {togglingCatId === cat.id ? (
@@ -333,6 +455,12 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
 
               {/* Edit/Delete Actions */}
               <View style={styles.catActions}>
+                <TouchableOpacity
+                  style={[styles.actionIconBtn, { backgroundColor: 'rgba(16, 185, 129, 0.1)', borderColor: 'rgba(16, 185, 129, 0.2)' }]}
+                  onPress={() => handleOpenSrvModal(null, cat.id)}
+                >
+                  <Text style={{ fontSize: 13 }}>➕</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.actionIconBtn}
                   onPress={() => handleOpenCatModal(cat)}
@@ -367,17 +495,34 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                   cat.services.map((srv) => (
                     <View key={srv.id} style={styles.serviceRow}>
                       <View style={styles.serviceMain}>
-                        <View style={styles.serviceThumbBox}>
-                          {srv.images && srv.images[0] ? (
-                            <Image source={{ uri: srv.images[0] }} style={styles.serviceThumb} />
-                          ) : (
-                            <Text style={{ fontSize: 16 }}>🔧</Text>
-                          )}
-                        </View>
-                        <View style={{ flex: 1, marginLeft: SPACING.sm }}>
+                        <View style={{ flex: 1 }}>
                           <Text style={styles.serviceName}>{srv.name}</Text>
                           <Text style={styles.serviceDesc} numberOfLines={1}>{srv.desc || 'No description'}</Text>
                           <Text style={styles.servicePrice}>₹{srv.price} / {srv.unit}</Text>
+                          
+                          {/* Row of images below the price */}
+                          {srv.images && srv.images.length > 0 && (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                              {(expandedGalleries[srv.id] ? srv.images : srv.images.slice(0, 3)).map((imgUrl, idx) => (
+                                <Image
+                                  key={idx}
+                                  source={{ uri: imgUrl }}
+                                  style={{ width: 40, height: 40, borderRadius: 6, backgroundColor: '#f3f4f6', borderWidth: 1, borderColor: '#e5e7eb' }}
+                                />
+                              ))}
+                              {!expandedGalleries[srv.id] && srv.images.length > 3 && (
+                                <TouchableOpacity
+                                  style={{
+                                    width: 40, height: 40, borderRadius: 6,
+                                    backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center'
+                                  }}
+                                  onPress={() => setExpandedGalleries({ ...expandedGalleries, [srv.id]: true })}
+                                >
+                                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>+{srv.images.length - 3}</Text>
+                                </TouchableOpacity>
+                              )}
+                            </View>
+                          )}
                         </View>
                       </View>
 
@@ -498,27 +643,7 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 />
               </View>
 
-              <View style={styles.formRow}>
-                <View style={[styles.formGroup, { flex: 1.2 }]}>
-                  <Text style={styles.label}>Price (₹)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={catForm.basePrice}
-                    onChangeText={(t) => setCatForm({ ...catForm, basePrice: t })}
-                    keyboardType="number-pad"
-                  />
-                </View>
-                <View style={[styles.formGroup, { flex: 1, marginLeft: 12 }]}>
-                  <Text style={styles.label}>Unit</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={catForm.unit}
-                    onChangeText={(t) => setCatForm({ ...catForm, unit: t })}
-                    placeholder="job or hr"
-                    placeholderTextColor={ADMIN_COLORS.textMuted}
-                  />
-                </View>
-              </View>
+
 
               <View style={styles.switchRow}>
                 <Text style={styles.label}>Is Popular?</Text>
@@ -529,13 +654,63 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                 />
               </View>
 
-              <View style={styles.switchRow}>
-                <Text style={styles.label}>Is Active?</Text>
+              <View style={[styles.switchRow, !catEditTarget?.services?.length && { opacity: 0.6 }]}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={styles.label}>Is Active?</Text>
+                  {!catEditTarget?.services?.length && (
+                    <Text style={{ fontSize: 10, color: ADMIN_COLORS.textMuted, marginTop: 2 }}>
+                      Requires at least 1 service to be active
+                    </Text>
+                  )}
+                </View>
                 <Switch
-                  value={catForm.active}
+                  value={catEditTarget?.services?.length ? catForm.active : false}
+                  disabled={!catEditTarget?.services?.length}
                   onValueChange={(v) => setCatForm({ ...catForm, active: v })}
                   trackColor={{ false: '#cbd5e1', true: ADMIN_COLORS.primary }}
                 />
+              </View>
+
+              {/* Category Image Upload Section */}
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Category Image</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
+                  {(catSelectedImage || (!clearCatImage && catEditTarget?.imageUrl)) ? (
+                    <View style={{ position: 'relative' }}>
+                      <TouchableOpacity onPress={handlePickCatImage} activeOpacity={0.8}>
+                        <Image
+                          source={{ uri: catSelectedImage ? catSelectedImage.uri : catEditTarget.imageUrl }}
+                          style={{ width: 80, height: 80, borderRadius: 8, backgroundColor: '#f3f4f6' }}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{
+                          position: 'absolute', top: -6, right: -6,
+                          backgroundColor: '#ef4444', width: 22, height: 22,
+                          borderRadius: 11, justifyContent: 'center', alignItems: 'center'
+                        }}
+                        onPress={() => {
+                          setCatSelectedImage(null);
+                          setClearCatImage(true);
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={{
+                        width: 80, height: 80, borderRadius: 8,
+                        borderWidth: 1, borderStyle: 'dashed', borderColor: ADMIN_COLORS.border,
+                        justifyContent: 'center', alignItems: 'center', backgroundColor: '#fcfcfd'
+                      }}
+                      onPress={handlePickCatImage}
+                    >
+                      <Text style={{ fontSize: 24, color: ADMIN_COLORS.textSecondary }}>📷</Text>
+                      <Text style={{ fontSize: 10, color: ADMIN_COLORS.textMuted, marginTop: 4 }}>Upload</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveCategory} disabled={catLoading}>
@@ -631,6 +806,59 @@ export default function CategoriesTab({ navigation, confirmDeleteCategory, confi
                   onValueChange={(v) => setSrvForm({ ...srvForm, active: v })}
                   trackColor={{ false: '#cbd5e1', true: ADMIN_COLORS.primary }}
                 />
+              </View>
+
+              {/* Service Images Section */}
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Service Images (Multiple)</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 8, flexDirection: 'row', alignItems: 'center' }}>
+                  {/* Existing Images */}
+                  {srvExistingImages.map((imgUrl, index) => (
+                    <View key={`exist-${index}`} style={{ position: 'relative', marginRight: 6 }}>
+                      <Image source={{ uri: imgUrl }} style={{ width: 70, height: 70, borderRadius: 8, backgroundColor: '#f3f4f6' }} />
+                      <TouchableOpacity
+                        style={{
+                          position: 'absolute', top: -6, right: -6,
+                          backgroundColor: '#ef4444', width: 20, height: 20,
+                          borderRadius: 10, justifyContent: 'center', alignItems: 'center'
+                        }}
+                        onPress={() => setSrvExistingImages(srvExistingImages.filter((_, i) => i !== index))}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+
+                  {/* Newly Picked Images */}
+                  {srvSelectedImages.map((imgFile, index) => (
+                    <View key={`new-${index}`} style={{ position: 'relative', marginRight: 6 }}>
+                      <Image source={{ uri: imgFile.uri }} style={{ width: 70, height: 70, borderRadius: 8, backgroundColor: '#f3f4f6' }} />
+                      <TouchableOpacity
+                        style={{
+                          position: 'absolute', top: -6, right: -6,
+                          backgroundColor: '#ef4444', width: 20, height: 20,
+                          borderRadius: 10, justifyContent: 'center', alignItems: 'center'
+                        }}
+                        onPress={() => setSrvSelectedImages(srvSelectedImages.filter((_, i) => i !== index))}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+
+                  {/* Add Image Button */}
+                  <TouchableOpacity
+                    style={{
+                      width: 70, height: 70, borderRadius: 8,
+                      borderWidth: 1, borderStyle: 'dashed', borderColor: ADMIN_COLORS.border,
+                      justifyContent: 'center', alignItems: 'center', backgroundColor: '#fcfcfd'
+                    }}
+                    onPress={handlePickSrvImages}
+                  >
+                    <Text style={{ fontSize: 20, color: ADMIN_COLORS.textSecondary }}>➕</Text>
+                    <Text style={{ fontSize: 9, color: ADMIN_COLORS.textMuted, marginTop: 2 }}>Add Photo</Text>
+                  </TouchableOpacity>
+                </ScrollView>
               </View>
 
               <TouchableOpacity style={styles.saveBtn} onPress={handleSaveService} disabled={srvLoading}>

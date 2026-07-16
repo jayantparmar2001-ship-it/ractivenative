@@ -42,6 +42,7 @@ export default function CreateCategoryScreen({ route, navigation }) {
     return URL.createObjectURL(file);
   };
 
+  const hasServices = !!(editTarget && editTarget.services && editTarget.services.length > 0);
   const [formData, setFormData] = useState({
     name: editTarget?.name || '',
     slug: editTarget?.slug || '',
@@ -53,7 +54,7 @@ export default function CreateCategoryScreen({ route, navigation }) {
     basePrice: editTarget?.basePrice ? String(editTarget.basePrice) : '0',
     unit: editTarget?.unit || 'job',
     popular: editTarget?.popular || false,
-    active: editTarget?.active ?? true,
+    active: hasServices ? (editTarget?.active ?? true) : false,
     eta: editTarget?.eta || '30 min',
   });
 
@@ -178,29 +179,28 @@ export default function CreateCategoryScreen({ route, navigation }) {
           <TextInput style={styles.input} value={formData.description} onChangeText={t => updateForm('description', t)} placeholder="Short description" placeholderTextColor={ADMIN_COLORS.textMuted} />
         </View>
 
-        <View style={styles.row}>
-          <View style={[styles.formGroup, { flex: 1 }]}>
-            <Text style={styles.label}>Pricing Type</Text>
-            <TextInput style={styles.input} value={formData.pricingType} onChangeText={t => updateForm('pricingType', t)} placeholder="fixed or hourly" placeholderTextColor={ADMIN_COLORS.textMuted} />
-          </View>
-          <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
-            <Text style={styles.label}>Base Price (₹)</Text>
-            <TextInput style={styles.input} value={formData.basePrice} onChangeText={t => updateForm('basePrice', t)} keyboardType="number-pad" />
-          </View>
-          <View style={[styles.formGroup, { flex: 1, marginLeft: SPACING.md }]}>
-            <Text style={styles.label}>Unit</Text>
-            <TextInput style={styles.input} value={formData.unit} onChangeText={t => updateForm('unit', t)} placeholder="job, hr, visit" placeholderTextColor={ADMIN_COLORS.textMuted} />
-          </View>
-        </View>
+
 
         <View style={styles.switchRow}>
           <Text style={styles.label}>Is Popular?</Text>
           <Switch value={formData.popular} onValueChange={v => updateForm('popular', v)} trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }} />
         </View>
 
-        <View style={styles.switchRow}>
-          <Text style={styles.label}>Is Active?</Text>
-          <Switch value={formData.active} onValueChange={v => updateForm('active', v)} trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }} />
+        <View style={[styles.switchRow, !editTarget?.services?.length && { opacity: 0.6 }]}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.label}>Is Active?</Text>
+            {!editTarget?.services?.length && (
+              <Text style={{ fontSize: 10, color: ADMIN_COLORS.textMuted, marginTop: 2 }}>
+                Requires at least 1 service to be active
+              </Text>
+            )}
+          </View>
+          <Switch
+            value={editTarget?.services?.length ? formData.active : false}
+            disabled={!editTarget?.services?.length}
+            onValueChange={v => updateForm('active', v)}
+            trackColor={{ false: '#475569', true: ADMIN_COLORS.primary }}
+          />
         </View>
 
         <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading}>

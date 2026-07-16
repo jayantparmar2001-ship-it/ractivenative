@@ -240,7 +240,6 @@ function HomeScreenContent({ navigation }) {
                       )}
                     </View>
                     <Text style={styles.tileName}>{category.name}</Text>
-                    <Text style={styles.tilePrice}>Starts at ₹{category.basePrice || 149}</Text>
                     {category.eta && (
                       <View style={styles.tileEtaBadge}>
                         <Text style={styles.tileEtaText}>⚡ {category.eta}</Text>
@@ -270,7 +269,6 @@ function HomeScreenContent({ navigation }) {
                       )}
                     </View>
                     <Text style={styles.tileName}>{category.name}</Text>
-                    <Text style={styles.tilePrice}>Starts at ₹{category.basePrice || 149}</Text>
                     {category.eta && (
                       <View style={styles.tileEtaBadge}>
                         <Text style={styles.tileEtaText}>⚡ {category.eta}</Text>
