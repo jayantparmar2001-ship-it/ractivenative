@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef, Component } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, ActivityIndicator, Image, Animated, Easing, Dimensions, Platform,
+  TouchableOpacity, Image, Animated, Easing, Platform,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useApp } from '../../context/AppContext';
-import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
-import LogoLoader from '../../components/LogoLoader';
 import { CategoryGridSkeleton } from '../../components/Skeleton';
 
 class ErrorBoundary extends Component {
@@ -34,12 +34,12 @@ function InitialsAvatar({ name, color, size = 32, url }) {
     return (
       <Image
         source={{ uri: url }}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: COLORS.bgSoft }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#f1f5f9' }}
       />
     );
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || COLORS.primary, justifyContent: 'center', alignItems: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || '#0f172a', justifyContent: 'center', alignItems: 'center' }}>
       <Text style={{ color: '#fff', fontSize: size * 0.38, fontWeight: '800' }}>{initials}</Text>
     </View>
   );
@@ -73,36 +73,32 @@ function OfferTicker() {
     }
   }, [textWidth, scrollX]);
 
-  // Translate from -textWidth to 0 to scroll continuously from left to right
-  const translateX = scrollX.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-textWidth, 0],
-  });
-
   if (!offers || offers.length === 0) {
     return null;
   }
 
   const offerText = offers.map(o => o.text).join('  •  ') + '  •  ';
 
+  const translateX = scrollX.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-textWidth, 0],
+  });
+
   return (
-    <View style={styles.tickerContainer}>
+    <View style={styles.marquee}>
       <Animated.View style={{ transform: [{ translateX }], flexDirection: 'row', width: textWidth ? textWidth * 2 : 9999 }}>
         <Text 
           numberOfLines={1}
-          ellipsizeMode="clip"
-          style={styles.tickerText}
+          style={styles.marqueeItem}
           onLayout={(e) => {
             const w = e.nativeEvent.layout.width;
-            if (w > 0 && textWidth === 0) {
-              setTextWidth(w);
-            }
+            if (w > 0 && textWidth === 0) setTextWidth(w);
           }}
         >
           {offerText}
         </Text>
         {textWidth > 0 && (
-          <Text numberOfLines={1} ellipsizeMode="clip" style={styles.tickerText}>
+          <Text numberOfLines={1} style={styles.marqueeItem}>
             {offerText}
           </Text>
         )}
@@ -112,201 +108,186 @@ function OfferTicker() {
 }
 
 function HomeScreenContent({ navigation }) {
-  const { currentUser, activeBooking, getUpcomingBookings, categories, isCategoriesLoading } = useApp();
+  const { currentUser, getUpcomingBookings, categories, isCategoriesLoading } = useApp();
   const upcoming = getUpcomingBookings();
   const popularServices = categories ? categories.filter(c => c.popular) : [];
   const otherServices = categories ? categories.filter(c => !c.popular) : [];
+  const allServices = categories || [];
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView showsVerticalScrollIndicator={false} stickyHeaderIndices={[0]}>
-
-        {/* Sticky Header */}
-        <View style={styles.header}>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationIcon}>📍</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.locationLabel}>Deliver to</Text>
-              <Text style={styles.locationAddr} numberOfLines={1}>{currentUser?.address || 'Set your address'}</Text>
+      
+      {/* Topbar */}
+      <View style={styles.homeTopbar}>
+        <View style={styles.homeToprow}>
+          <TouchableOpacity style={styles.locationBtn}>
+            <View style={styles.iconCircle}>
+              <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e11d48" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M12 22s7-7.58 7-12A7 7 0 0 0 5 10c0 4.42 7 12 7 12Z"/>
+                <Circle cx="12" cy="10" r="2.5"/>
+              </Svg>
             </View>
+            <View style={styles.locationText}>
+              <Text style={styles.locationLabel}>DELIVER TO</Text>
+              <Text style={styles.locationValue} numberOfLines={1}>
+                {currentUser?.address || 'Set your address'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+          <View style={styles.topActions}>
+            <TouchableOpacity style={styles.bellBtn} onPress={() => {}}>
+              <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <Path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+              </Svg>
+              <View style={styles.bellDot} />
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
-              <InitialsAvatar name={currentUser?.name} color={currentUser?.avatarColor} size={36} url={currentUser?.profilePicUrl} />
+              <InitialsAvatar name={currentUser?.name} color={currentUser?.avatarColor} size={32} url={currentUser?.profilePicUrl} />
             </TouchableOpacity>
           </View>
         </View>
 
+        {/* Search Bar */}
+        <TouchableOpacity style={styles.searchWrap} onPress={() => {}}>
+          <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <Circle cx="11" cy="11" r="7"/>
+            <Path d="m21 21-4.3-4.3"/>
+          </Svg>
+          <Text style={styles.searchInput}>Search 'AC service', 'deep cleaning'…</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        
         <OfferTicker />
 
-        {/* Active booking banner */}
-        {activeBooking && (
-          <TouchableOpacity 
-            style={styles.activeBanner} 
-            onPress={() => activeBooking.status === 'searching' 
-              ? navigation.navigate('SearchingPro', { bookingId: activeBooking.id }) 
-              : navigation.navigate('Bookings')
-            }
-          >
-            <View style={[styles.activePulse, activeBooking.status === 'searching' && { backgroundColor: COLORS.warning }]} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.activeBannerTitle}>
-                {activeBooking.status === 'searching' 
-                  ? 'Finding a professional for you...' 
-                  : `${activeBooking.serviceName || 'Service'} is arriving soon`
-                }
-              </Text>
-              <Text style={styles.activeBannerSub}>
-                {activeBooking.status === 'searching'
-                  ? 'Broadcasting your request to nearby pros...'
-                  : `${activeBooking.pro?.name || 'Professional'} is on the way • ETA 10 mins`
-                }
-              </Text>
+        <View style={styles.pad}>
+          {/* Hero Banner */}
+          <View style={styles.hero}>
+            <View style={styles.heroBlob1} />
+            <View style={styles.heroBlob2} />
+            <View style={styles.heroBadge}>
+              <Svg width="11" height="11" viewBox="0 0 24 24" fill="#fff" style={{marginRight: 4}}>
+                <Path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>
+              </Svg>
+              <Text style={styles.heroBadgeText}>10 MIN SERVICE</Text>
             </View>
-            <Text style={styles.activeBannerArrow}>→</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Hero Banner */}
-        <View style={styles.hero}>
-          {/* Decorative accents */}
-          <View style={{
-            position: 'absolute', top: -50, right: -50,
-            width: 140, height: 140, borderRadius: 70,
-            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-          }} />
-          <View style={{
-            position: 'absolute', bottom: -35, left: -25,
-            width: 90, height: 90, borderRadius: 45,
-            backgroundColor: 'rgba(0, 0, 0, 0.04)',
-          }} />
-
-          <View style={styles.heroLeft}>
-            <View style={styles.etaBadge}>
-              <Text style={styles.etaBadgeText}>⚡ 10 Min Service</Text>
-            </View>
-            <Text style={styles.heroTitle}>GharSeva Experts</Text>
+            <Text style={styles.heroTitle}>GharSeva{'\n'}Experts</Text>
             <Text style={styles.heroSub}>Top-rated professionals for all your home needs.</Text>
+            <TouchableOpacity style={styles.heroBtn}>
+              <Text style={styles.heroBtnText}>Book Now</Text>
+            </TouchableOpacity>
+            <View style={{position: 'absolute', bottom: -10, right: -10}}>
+              <Svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="m15 12 5.5 5.5a2.1 2.1 0 0 1-3 3L12 15"/><Path d="m9 12 1.5-1.5"/><Path d="M3 21l3-3"/><Path d="m14 6-3.5 3.5-3-3L11 3l3 3Z"/>
+              </Svg>
+            </View>
           </View>
-          <Text style={styles.heroEmoji}>🛠️</Text>
-        </View>
 
-        {/* Upcoming Bookings Horizontal Scroll */}
-        {upcoming && upcoming.length > 0 && (
+          {/* Category Grid */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Your Schedule</Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Bookings')}><Text style={styles.seeAll}>See All</Text></TouchableOpacity>
+              <Text style={styles.sectionTitle}>What do you need?</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Categories')}>
+                <Text style={styles.seeAll}>See All</Text>
+              </TouchableOpacity>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+            
+            {isCategoriesLoading ? (
+              <CategoryGridSkeleton />
+            ) : (
+              <View style={styles.catGrid}>
+                {allServices.map(category => (
+                  <TouchableOpacity
+                    key={category.id}
+                    style={styles.catItem}
+                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
+                  >
+                    <View style={styles.catIconWrap}>
+                      {category.imageUrl ? (
+                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                      ) : (
+                        <Text style={{fontSize: 28}}>{category.icon}</Text>
+                      )}
+                    </View>
+                    <Text style={styles.catName} numberOfLines={2}>{category.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+
+          {/* Your Schedule */}
+          {upcoming && upcoming.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionTitle}>Your Schedule</Text>
+                <TouchableOpacity onPress={() => navigation.navigate('Bookings')}>
+                  <Text style={styles.sectionLink}>See All</Text>
+                </TouchableOpacity>
+              </View>
               {upcoming.slice(0, 3).map(b => (
-                <View key={b.id} style={styles.upcomingCard}>
-                  <View style={[styles.upcomingIcon, { backgroundColor: (b.categoryColor || '#ccc') + '20' }]}>
-                    <Text style={{ fontSize: 24 }}>{b.categoryIcon}</Text>
+                <TouchableOpacity key={b.id} style={styles.scheduleCard} onPress={() => navigation.navigate('Bookings')}>
+                  <View style={[styles.scheduleTile, {backgroundColor: '#dbeafe'}]}>
+                    <Text style={{fontSize: 20}}>{b.categoryIcon}</Text>
                   </View>
-                  <Text style={styles.upcomingName} numberOfLines={1}>{b.serviceName}</Text>
-                  <Text style={styles.upcomingDate}>{b.date} · {b.time}</Text>
-                  <View style={[styles.upcomingStatus, { backgroundColor: (b.status === 'active' || b.status === 'in_progress') ? COLORS.accentLight : COLORS.bgSoft }]}>
-                    <Text style={[styles.upcomingStatusText, { color: (b.status === 'active' || b.status === 'in_progress') ? COLORS.accent : COLORS.textMuted }]}>
-                      {b.status === 'active' ? '🟢 Active' : b.status === 'in_progress' ? '⚡ In Progress' : '📅 Upcoming'}
-                    </Text>
+                  <View style={styles.scheduleGrow}>
+                    <Text style={styles.itemTitle}>{b.serviceName}</Text>
+                    <Text style={styles.itemSub}>{b.date}, {b.time} · {b.proName || 'Finding Pro...'}</Text>
                   </View>
-                </View>
+                  <View style={[styles.chip, {backgroundColor: '#dbeafe'}]}>
+                    <Text style={[styles.chipText, {color: '#2563eb'}]}>Upcoming</Text>
+                  </View>
+                </TouchableOpacity>
               ))}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Popular Services Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Most Booked</Text>
-          </View>
-
-          {isCategoriesLoading ? (
-            <CategoryGridSkeleton />
-          ) : (
-            <>
-              <View style={styles.tileGrid}>
-                {popularServices.map(category => (
-                  <TouchableOpacity
-                    key={category.id}
-                    style={styles.tile}
-                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
-                  >
-                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight || '#FFF0F0', overflow: 'hidden' }]}>
-                      {category.imageUrl ? (
-                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                      ) : (
-                        <Text style={styles.tileEmoji}>{category.icon}</Text>
-                      )}
-                    </View>
-                    <Text style={styles.tileName}>{category.name}</Text>
-                    {category.eta && (
-                      <View style={styles.tileEtaBadge}>
-                        <Text style={styles.tileEtaText}>⚡ {category.eta}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Other Services Section */}
-              <View style={[styles.sectionHeader, { marginTop: SPACING.md }]}>
-                <Text style={styles.sectionTitle}>More Services</Text>
-              </View>
-
-              <View style={styles.tileGrid}>
-                {otherServices.map(category => (
-                  <TouchableOpacity
-                    key={category.id}
-                    style={styles.tile}
-                    onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
-                  >
-                    <View style={[styles.tileIcon, { backgroundColor: category.colorLight || '#FFF0F0', overflow: 'hidden' }]}>
-                      {category.imageUrl ? (
-                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                      ) : (
-                        <Text style={styles.tileEmoji}>{category.icon}</Text>
-                      )}
-                    </View>
-                    <Text style={styles.tileName}>{category.name}</Text>
-                    {category.eta && (
-                      <View style={styles.tileEtaBadge}>
-                        <Text style={styles.tileEtaText}>⚡ {category.eta}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
-        </View>
-
-        {/* Trust strip */}
-        <View style={styles.trustStrip}>
-          {[
-            { icon: '✅', text: 'Verified Pros' },
-            { icon: '💳', text: 'Secure Pay' },
-            { icon: '🔄', text: 'Flexible' },
-            { icon: '⭐', text: '4.9★ Rated' },
-          ].map((t, i) => (
-            <View key={i} style={styles.trustItem}>
-              <Text style={styles.trustIcon}>{t.icon}</Text>
-              <Text style={styles.trustText}>{t.text}</Text>
             </View>
-          ))}
+          )}
+
+          {/* Most Booked (Popular) */}
+          {popularServices && popularServices.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.sectionRow}>
+                <Text style={styles.sectionTitle}>Most Booked</Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                {popularServices.map((category, index) => {
+                  const gradientColors = index % 2 === 0 ? ['#fcd34d', '#f97316'] : ['#67e8f9', '#3b82f6'];
+                  const badgeText = index % 2 === 0 ? '🔥 Popular' : '✨ New';
+                  const badgeColor = index % 2 === 0 ? '#ea580c' : '#2563eb';
+                  const price = '₹' + (Math.floor(Math.random() * 500) + 199);
+                  const rating = (Math.random() * (5 - 4.5) + 4.5).toFixed(1);
+
+                  return (
+                    <TouchableOpacity
+                      key={category.id}
+                      style={styles.bookedCard}
+                      onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
+                    >
+                      <LinearGradient colors={gradientColors} start={{x: 0, y: 0}} end={{x: 1, y: 1}} style={styles.bookedCover}>
+                        {category.imageUrl ? (
+                           <Image source={{ uri: category.imageUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} />
+                        ) : (
+                          <Text style={{fontSize: 24}}>{category.icon}</Text>
+                        )}
+                        <Text style={[styles.bookedBadge, {color: badgeColor}]}>{badgeText}</Text>
+                      </LinearGradient>
+                      <View style={styles.bookedBody}>
+                        <Text style={styles.bookedName}>{category.name}</Text>
+                        <View style={styles.bookedMeta}>
+                          <Text style={styles.bookedPrice}>Starts at {price}</Text>
+                          <Text style={styles.bookedRating}>★ {rating}</Text>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
         </View>
-
-        <View style={{ height: SPACING.xl }} />
       </ScrollView>
-
-      {/* Floating Chat Button */}
-      <TouchableOpacity 
-        style={styles.chatFab}
-        onPress={() => navigation.navigate('Chat')}
-        activeOpacity={0.9}
-      >
-        <Text style={styles.chatFabEmoji}>🤖</Text>
-      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -320,209 +301,333 @@ export default function HomeScreen(props) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bgSoft },
-  header: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
+  safe: { flex: 1, backgroundColor: '#f8fafc' },
+  homeTopbar: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#1A1A2E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 2,
+    borderBottomColor: '#f1f5f9',
   },
-  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  locationIcon: { fontSize: 20 },
-  locationLabel: { fontSize: 10, color: COLORS.textMuted, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  locationAddr: { fontSize: 14, fontWeight: '700', color: COLORS.textPrimary, marginTop: 1 },
-  activeBanner: {
-    backgroundColor: COLORS.textPrimary,
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.md,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+  homeToprow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  locationBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    shadowColor: COLORS.textPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
+    gap: 12,
+    flex: 1,
   },
-  activePulse: {
-    width: 10, height: 10, borderRadius: 5, backgroundColor: '#1DB954',
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ffe4e6',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  activeBannerTitle: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  activeBannerSub: { color: 'rgba(255,255,255,0.65)', fontSize: 12, marginTop: 2 },
-  activeBannerArrow: { color: '#fff', fontSize: 22 },
+  locationText: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  locationLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#e11d48',
+    letterSpacing: 0.5,
+  },
+  locationValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginTop: 2,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  bellBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 6,
+    height: 6,
+    backgroundColor: '#e11d48',
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  searchInput: {
+    fontSize: 13,
+    color: '#64748b',
+    flex: 1,
+  },
+  marquee: {
+    backgroundColor: '#fff1f2',
+    borderBottomWidth: 1,
+    borderBottomColor: '#ffe4e6',
+    paddingVertical: 8,
+    overflow: 'hidden',
+  },
+  marqueeItem: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#be123c',
+    marginRight: 24,
+  },
+  pad: {
+    padding: 20,
+  },
   hero: {
-    backgroundColor: '#FF5757',
-    margin: SPACING.md,
-    borderRadius: 20,
-    padding: SPACING.lg,
+    backgroundColor: '#e11d48',
+    borderRadius: 24,
+    padding: 24,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#FF6B6B',
+    marginBottom: 24,
+    shadowColor: '#e11d48',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 16,
     elevation: 8,
+  },
+  heroBlob1: {
+    position: 'absolute',
+    top: -40,
+    right: -40,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  heroBlob2: {
+    position: 'absolute',
+    bottom: -30,
+    left: -20,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginBottom: 12,
+  },
+  heroBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: 0.5,
+  },
+  heroTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#fff',
+    lineHeight: 32,
+  },
+  heroSub: {
+    fontSize: 13,
+    color: '#ffe4e6',
+    marginTop: 8,
+    marginBottom: 20,
+    width: '80%',
+    lineHeight: 18,
+  },
+  heroBtn: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+  },
+  heroBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#e11d48',
+  },
+  section: {
+    marginBottom: 28,
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 16, // only used directly if no sectionRow
+  },
+  sectionLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#e11d48',
+  },
+  catGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
     justifyContent: 'space-between',
   },
-  heroLeft: { flex: 1, zIndex: 2 },
-  heroTitle: { fontSize: 22, fontWeight: '900', color: '#fff', letterSpacing: -0.2 },
-  heroSub: { fontSize: 13, color: 'rgba(255,255,255,0.9)', marginTop: SPACING.xs, marginBottom: 12, lineHeight: 18 },
-  etaBadge: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    alignSelf: 'flex-start',
-    marginBottom: 8,
-  },
-  etaBadgeText: { color: '#fff', fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.3 },
-  heroEmoji: { fontSize: 56, marginLeft: SPACING.md, zIndex: 2 },
-  section: { paddingHorizontal: SPACING.md, marginBottom: SPACING.md },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  sectionTitle: { fontSize: 17, fontWeight: '900', color: COLORS.textPrimary, letterSpacing: -0.1 },
-  seeAll: { fontSize: 13, color: COLORS.primary, fontWeight: '800' },
-  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  tile: {
-    width: '48%',
-    backgroundColor: COLORS.bg,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#1A1A2E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 12,
-    position: 'relative',
-  },
-  tileIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
+  catItem: {
+    width: '31%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 12,
     alignItems: 'center',
-    marginBottom: 10,
-    shadowColor: '#1A1A2E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  tileEmoji: { fontSize: 24 },
-  tileName: { fontSize: 14, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 2 },
-  tilePrice: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '700' },
-  tileEtaBadge: {
-    position: 'absolute',
-    top: SPACING.md,
-    right: SPACING.md,
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  tileEtaText: { fontSize: 10, color: COLORS.primary, fontWeight: '800' },
-  popularBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  popularText: { fontSize: 10, color: '#fff', fontWeight: '700' },
-  upcomingCard: {
-    backgroundColor: COLORS.bg,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    width: 170,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#1A1A2E',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  upcomingIcon: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-  upcomingName: { fontSize: 13, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 2 },
-  upcomingDate: { fontSize: 11, color: COLORS.textMuted, marginBottom: 6 },
-  upcomingStatus: { borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
-  upcomingStatusText: { fontSize: 10, fontWeight: '800' },
-  trustStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: COLORS.bg,
-    borderRadius: RADIUS.lg,
-    paddingVertical: SPACING.md,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    shadowColor: '#1A1A2E',
+    shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.03,
     shadowRadius: 8,
-    elevation: 1,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
   },
-  trustItem: {
+  catIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#f8fafc',
     alignItems: 'center',
-    gap: 4,
-  },
-  trustIcon: { fontSize: 16 },
-  trustText: { fontSize: 10, fontWeight: '700', color: COLORS.textSecondary, textTransform: 'uppercase', letterSpacing: 0.2 },
-  chatFab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 24,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#FF6B6B',
     justifyContent: 'center',
+    marginBottom: 10,
+    overflow: 'hidden'
+  },
+  catName: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#334155',
+    textAlign: 'center',
+    lineHeight: 14,
+  },
+  scheduleCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#FF6B6B',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 10,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 12,
   },
-  chatFabEmoji: { fontSize: 32 },
-  tickerContainer: {
-    backgroundColor: '#FFEAEA',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderColor: '#FFD2D2',
+  scheduleTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  scheduleGrow: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  itemSub: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  chip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  chipText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  bookedCard: {
+    width: 140,
+    backgroundColor: '#fff',
+    borderRadius: 16,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  tickerText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#E55555',
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
+  bookedCover: {
+    height: 80,
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tickerHighlight: {
-    backgroundColor: '#FF6B6B',
-    color: '#fff',
+  bookedBadge: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    backgroundColor: '#fff',
     paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingVertical: 2,
     borderRadius: 4,
-    overflow: 'hidden',
-    fontWeight: '900',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  bookedBody: {
+    padding: 12,
+  },
+  bookedName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  bookedMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bookedPrice: {
+    fontSize: 10,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  bookedRating: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#f59e0b',
   },
 });

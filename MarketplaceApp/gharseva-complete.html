@@ -1,0 +1,1485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GharSeva · Complete App Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --rose:#e11d48; --rose-dark:#be123c; --orange:#f97316; --amber:#f59e0b; --blue:#3b82f6; --cyan:#06b6d4;
+    --emerald:#10b981; --purple:#a855f7; --lime:#65a30d; --pink:#ec4899;
+    --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --faint:#94a3b8;
+    --line:#f1f5f9; --bg:#f8fafc; --white:#ffffff;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    background:#0f172a; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:40px 16px; gap:22px; color:var(--ink);
+  }
+  .heading{ font-family:'Poppins',sans-serif; }
+  h1,h2,h3,p,span{ line-height:1.35; }
+  button{ font-family:inherit; border:none; background:none; cursor:pointer; color:inherit; }
+  img{ display:block; }
+  input,textarea{ font-family:inherit; }
+
+  .intro{ text-align:center; max-width:390px; }
+  .intro h1{ color:#fff; font-size:18px; font-weight:600; }
+  .intro p{ color:#94a3b8; font-size:12px; margin-top:4px; }
+  .flowbar{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:12px; max-width:420px; }
+  .flowbar button{ background:#1e293b; color:#cbd5e1; font-size:10.5px; font-weight:600; padding:6px 10px; border-radius:999px; }
+  .flowbar button:hover{ background:#334155; }
+
+  .phone{ width:390px; height:844px; background:#000; border-radius:52px; padding:12px; box-shadow:0 30px 60px rgba(0,0,0,.5); }
+  .phone-inner{ width:100%; height:100%; background:#fff; border-radius:40px; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+
+  .status-bar{ height:44px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; padding:8px 28px 0; position:relative; z-index:20; background:#fff; }
+  .status-time{ font-size:15px; font-weight:600; }
+  .notch{ position:absolute; left:50%; top:6px; transform:translateX(-50%); width:112px; height:24px; background:#000; border-radius:999px; }
+  .status-right{ display:flex; align-items:center; gap:5px; }
+  .signal-bars{ display:flex; align-items:flex-end; gap:2px; height:10px; }
+  .signal-bars span{ width:3px; background:#000; border-radius:1px; }
+  .signal-bars span:nth-child(1){ height:4px; } .signal-bars span:nth-child(2){ height:6px; }
+  .signal-bars span:nth-child(3){ height:8px; } .signal-bars span:nth-child(4){ height:10px; }
+  .lte-label{ font-size:11px; font-weight:700; }
+  .battery{ width:24px; height:12px; border:1.4px solid #000; border-radius:3px; padding:1.5px; }
+  .battery-fill{ background:#000; height:100%; width:75%; border-radius:1px; }
+
+  svg.icon{ display:block; flex-shrink:0; }
+  .screens{ flex:1; position:relative; overflow:hidden; }
+  .screen{ position:absolute; inset:0; overflow-y:auto; background:var(--bg); animation:fade .22s ease-out; display:flex; flex-direction:column; }
+  .screen.hidden{ display:none; }
+  .screen::-webkit-scrollbar{ display:none; }
+  @keyframes fade{ from{ opacity:0; transform:translateY(6px);} to{ opacity:1; transform:none; } }
+  .tap{ transition:transform .12s ease; }
+  .tap:active{ transform:scale(.96); }
+  .pad{ padding-left:20px; padding-right:20px; }
+  .grow-scroll{ flex:1; overflow-y:auto; }
+  .grow-scroll::-webkit-scrollbar{ display:none; }
+
+  /* ---------- shared card / tile / chip ---------- */
+  .card{ background:#fff; border-radius:18px; border:1px solid var(--line); box-shadow:0 2px 8px rgba(15,23,42,.04); }
+  .tile{ width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .grow{ flex:1; min-width:0; }
+  .item-title{ font-size:13.5px; font-weight:600; color:var(--ink); }
+  .item-sub{ font-size:11.5px; color:var(--faint); margin-top:2px; }
+  .chip{ display:inline-flex; align-items:center; gap:4px; font-size:10px; font-weight:700; padding:5px 9px; border-radius:999px; flex-shrink:0; }
+  .chip-blue{ background:#dbeafe; color:#2563eb; } .chip-rose{ background:#ffe4e6; color:#e11d48; } .chip-green{ background:#d1fae5; color:#059669; }
+  .bg-amber{ background:#fef3c7; color:var(--amber); } .bg-blue{ background:#dbeafe; color:var(--blue); }
+  .bg-emerald{ background:#d1fae5; color:var(--emerald); } .bg-cyan{ background:#cffafe; color:var(--cyan); }
+  .bg-purple{ background:#f3e8ff; color:var(--purple); } .bg-lime{ background:#ecfccb; color:var(--lime); }
+  .bg-pink{ background:#fce7f3; color:var(--pink); } .bg-slate{ background:#f1f5f9; color:var(--muted); }
+  .bg-rose{ background:#ffe4e6; color:var(--rose); } .bg-orange{ background:#fff1ec; color:var(--orange); }
+  .label-small{ font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--faint); margin:20px 0 10px; }
+  .section{ margin-top:24px; }
+  .section-row{ display:flex; align-items:center; justify-content:space-between; }
+  .section-title{ font-size:15px; font-weight:700; color:var(--ink); }
+  .section-link{ font-size:12px; font-weight:700; color:var(--rose); }
+
+  /* ---------- pre-auth ---------- */
+  .pre-screen{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:32px 28px; }
+  .logo-mark{ width:88px; height:88px; border-radius:28px; background:linear-gradient(135deg,var(--orange),var(--rose)); display:flex; align-items:center; justify-content:center; box-shadow:0 16px 32px rgba(225,29,72,.3); margin-bottom:20px; }
+  .brand-title{ font-size:26px; font-weight:800; color:var(--ink); }
+  .brand-tagline{ font-size:13px; color:var(--muted); margin-top:6px; }
+  .dots-row{ display:flex; gap:6px; margin:28px 0; }
+  .dot{ width:6px; height:6px; border-radius:999px; background:#e2e8f0; } .dot.active{ width:20px; background:var(--rose); }
+  .btn-full{ width:100%; padding:14px 0; border-radius:16px; font-size:14px; font-weight:700; }
+  .btn-full.primary{ background:linear-gradient(90deg,var(--orange),var(--rose)); color:#fff; box-shadow:0 10px 20px rgba(225,29,72,.25); }
+  .btn-full.ghost{ color:var(--muted); margin-top:10px; background:none; }
+  .field-block{ width:100%; text-align:left; margin-top:22px; }
+  .field-label{ font-size:12px; font-weight:600; color:var(--ink-2); display:block; margin-bottom:8px; }
+  .phone-field{ display:flex; align-items:center; gap:10px; background:var(--line); border-radius:14px; padding:14px 16px; width:100%; }
+  .phone-field .cc{ font-size:14px; font-weight:600; color:var(--ink); border-right:1px solid #e2e8f0; padding-right:10px; }
+  .phone-field input{ border:none; background:none; font-size:14px; flex:1; outline:none; color:var(--ink); width:100%; }
+  .otp-row{ display:flex; gap:10px; justify-content:center; margin:18px 0 6px; }
+  .otp-box{ width:48px; height:56px; border-radius:14px; border:1.5px solid #e2e8f0; text-align:center; font-size:20px; font-weight:700; outline:none; }
+  .otp-box:focus{ border-color:var(--rose); }
+  .legal-note{ font-size:11px; color:var(--faint); margin-top:18px; line-height:1.5; }
+  .link-center{ font-size:12.5px; color:var(--rose); font-weight:700; margin-top:16px; }
+
+  /* ---------- sub header ---------- */
+  .sub-header{ background:#fff; padding:16px 20px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:10; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .back-btn{ width:36px; height:36px; border-radius:999px; background:var(--line); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sub-title{ font-size:16px; font-weight:700; color:var(--ink); }
+
+  /* ---------- home ---------- */
+  .home-topbar{ background:#fff; padding:16px 20px 12px; position:sticky; top:0; z-index:10; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .home-toprow{ display:flex; align-items:center; justify-content:space-between; }
+  .location-btn{ display:flex; align-items:center; gap:8px; }
+  .icon-circle{ width:32px; height:32px; border-radius:999px; background:#fff1ec; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .location-text{ text-align:left; }
+  .location-label{ font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--faint); display:block; }
+  .location-value{ font-size:14px; font-weight:700; color:var(--ink); display:flex; align-items:center; gap:4px; }
+  .top-actions{ display:flex; align-items:center; gap:10px; }
+  .bell-btn{ width:36px; height:36px; border-radius:999px; background:var(--line); display:flex; align-items:center; justify-content:center; position:relative; }
+  .bell-dot{ position:absolute; top:8px; right:9px; width:7px; height:7px; border-radius:999px; background:var(--rose); border:1.5px solid #fff; }
+  .avatar-sm{ width:36px; height:36px; border-radius:999px; object-fit:cover; border:2px solid #ffe4d6; }
+  .search-wrap{ margin-top:12px; position:relative; }
+  .search-wrap svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--faint); }
+  .search-input{ width:100%; background:var(--line); border:none; border-radius:16px; padding:12px 16px 12px 40px; font-size:13px; color:var(--ink); text-align:left; }
+  .search-input::placeholder{ color:var(--faint); }
+
+  .marquee{ background:linear-gradient(90deg,#fff1f2,#fff7ed); padding:8px 0; overflow:hidden; white-space:nowrap; flex-shrink:0; }
+  .marquee-track{ display:inline-block; animation:marquee 16s linear infinite; }
+  @keyframes marquee{ from{ transform:translateX(0);} to{ transform:translateX(-50%);} }
+  .marquee-item{ font-size:12px; font-weight:600; color:var(--rose); margin:0 16px; }
+
+  .hero{ margin-top:16px; position:relative; border-radius:24px; padding:20px; overflow:hidden; background:linear-gradient(135deg,var(--orange),var(--rose),var(--rose-dark)); box-shadow:0 12px 24px rgba(225,29,72,.25); }
+  .hero-blob-1{ position:absolute; right:-24px; top:-32px; width:128px; height:128px; border-radius:999px; background:rgba(255,255,255,.12); }
+  .hero-blob-2{ position:absolute; right:32px; bottom:-20px; width:80px; height:80px; border-radius:999px; background:rgba(255,255,255,.1); }
+  .hero-badge{ position:relative; display:inline-flex; align-items:center; gap:5px; background:rgba(255,255,255,.22); color:#fff; font-size:11px; font-weight:700; padding:5px 12px; border-radius:999px; }
+  .hero-title{ position:relative; color:#fff; font-size:26px; font-weight:700; margin-top:12px; line-height:1.15; }
+  .hero-sub{ position:relative; color:rgba(255,255,255,.85); font-size:12px; margin-top:6px; max-width:70%; }
+  .hero-btn{ position:relative; margin-top:16px; background:#fff; color:var(--rose); font-size:12px; font-weight:700; padding:9px 18px; border-radius:999px; }
+  .hero-icon{ position:absolute; right:20px; top:22px; color:rgba(255,255,255,.65); }
+
+  .cat-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px; }
+  .cat-item{ display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
+  .cat-icon{ width:56px; height:56px; border-radius:18px; display:flex; align-items:center; justify-content:center; }
+  .cat-label{ font-size:11px; font-weight:600; color:var(--ink-2); }
+
+  .schedule-card{ margin-top:12px; padding:14px; display:flex; align-items:center; gap:12px; width:100%; text-align:left; }
+  .scroll-row{ display:flex; gap:12px; overflow-x:auto; margin:12px -20px 0; padding:2px 20px 8px; }
+  .scroll-row::-webkit-scrollbar{ display:none; }
+  .booked-card{ flex-shrink:0; width:150px; background:#fff; border-radius:18px; border:1px solid var(--line); box-shadow:0 2px 8px rgba(15,23,42,.04); overflow:hidden; text-align:left; }
+  .booked-cover{ height:80px; display:flex; align-items:center; justify-content:center; position:relative; }
+  .booked-badge{ position:absolute; top:8px; left:8px; background:rgba(255,255,255,.92); color:var(--rose); font-size:10px; font-weight:700; padding:3px 8px; border-radius:999px; }
+  .booked-body{ padding:10px 12px; }
+  .booked-name{ font-size:13px; font-weight:600; color:var(--ink); }
+  .booked-meta{ display:flex; align-items:center; justify-content:space-between; margin-top:5px; }
+  .booked-price{ font-size:11.5px; color:var(--faint); }
+  .booked-rating{ display:flex; align-items:center; gap:3px; font-size:11px; font-weight:700; color:var(--amber); }
+
+  /* ---------- search ---------- */
+  .search-header{ background:#fff; padding:14px 20px; position:sticky; top:0; z-index:10; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  .search-header .search-wrap{ flex:1; margin:0; }
+  .recent-chip{ display:inline-flex; align-items:center; gap:6px; background:var(--line); color:var(--ink-2); font-size:12px; font-weight:600; padding:8px 14px; border-radius:999px; margin:0 8px 8px 0; }
+  .result-item{ display:flex; align-items:center; gap:12px; padding:14px; }
+
+  /* ---------- service list / detail ---------- */
+  .avail-banner{ margin-top:16px; background:#d1fae5; border-radius:16px; padding:12px 16px; display:flex; align-items:center; gap:8px; }
+  .pulse-dot{ width:8px; height:8px; border-radius:999px; background:#10b981; animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:.25; } }
+  .avail-text{ font-size:12px; font-weight:700; color:#047857; }
+  .service-list{ display:flex; flex-direction:column; gap:12px; }
+  .service-item{ padding:14px; display:flex; align-items:center; gap:12px; width:100%; text-align:left; }
+  .item-price-big{ font-size:14px; font-weight:700; color:var(--ink); margin-top:5px; }
+  .item-price-big span{ font-size:11px; font-weight:400; color:var(--faint); }
+  .book-btn{ background:linear-gradient(90deg,var(--orange),var(--rose)); color:#fff; font-size:12px; font-weight:700; padding:9px 18px; border-radius:999px; flex-shrink:0; }
+  .why-grid{ padding:16px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .why-item{ display:flex; align-items:center; gap:10px; }
+  .why-icon{ width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .why-label{ font-size:12px; font-weight:600; color:var(--ink-2); }
+
+  .chip-scroll{ display:flex; gap:10px; overflow-x:auto; margin:12px -20px 0; padding:2px 20px 8px; }
+  .chip-scroll::-webkit-scrollbar{ display:none; }
+  .date-chip{ flex-shrink:0; width:56px; padding:10px 0; border-radius:14px; border:1.5px solid var(--line); text-align:center; background:#fff; }
+  .date-chip .dow{ font-size:10px; color:var(--faint); font-weight:600; display:block; }
+  .date-chip .dnum{ font-size:15px; font-weight:700; color:var(--ink); margin-top:2px; display:block; }
+  .date-chip.active{ border-color:var(--rose); background:#fff1f2; }
+  .date-chip.active .dow, .date-chip.active .dnum{ color:var(--rose); }
+  .time-wrap{ display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  .time-chip{ padding:9px 14px; border-radius:12px; border:1.5px solid var(--line); font-size:12.5px; font-weight:600; color:var(--ink-2); background:#fff; }
+  .time-chip.active{ border-color:var(--rose); background:#fff1f2; color:var(--rose); }
+  .textarea-field{ width:100%; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; font-size:13px; margin-top:12px; resize:none; height:80px; font-family:inherit; color:var(--ink); outline:none; }
+  .textarea-field:focus{ border-color:var(--rose); }
+
+  .radio-card{ display:flex; align-items:center; gap:12px; padding:14px; border:1.5px solid var(--line); border-radius:16px; margin-bottom:10px; background:#fff; width:100%; text-align:left; }
+  .radio-card.selected{ border-color:var(--rose); background:#fff1f2; }
+  .radio-dot{ width:18px; height:18px; border-radius:999px; border:2px solid #cbd5e1; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .radio-card.selected .radio-dot{ border-color:var(--rose); }
+  .radio-dot-fill{ width:10px; height:10px; border-radius:999px; background:var(--rose); display:none; }
+  .radio-card.selected .radio-dot-fill{ display:block; }
+
+  .summary-card{ padding:16px; }
+  .summary-line{ display:flex; align-items:center; justify-content:space-between; font-size:13px; color:var(--ink-2); margin-bottom:8px; }
+  .summary-total{ display:flex; align-items:center; justify-content:space-between; font-size:15px; font-weight:700; color:var(--ink); border-top:1px dashed var(--line); padding-top:10px; margin-top:4px; }
+  .sticky-footer{ position:sticky; bottom:0; background:#fff; border-top:1px solid var(--line); padding:14px 20px; flex-shrink:0; }
+  .footer-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; }
+  .footer-price{ font-size:16px; font-weight:800; color:var(--ink); }
+  .footer-price span{ display:block; font-size:10.5px; font-weight:500; color:var(--faint); }
+  .footer-btn{ background:linear-gradient(90deg,var(--orange),var(--rose)); color:#fff; font-size:13px; font-weight:700; padding:13px 26px; border-radius:14px; flex-shrink:0; }
+
+  /* ---------- confirmation ---------- */
+  .confirm-icon{ width:88px; height:88px; border-radius:999px; background:#d1fae5; display:flex; align-items:center; justify-content:center; margin:0 auto; }
+  .confirm-title{ font-size:20px; font-weight:700; color:var(--ink); text-align:center; margin-top:18px; }
+  .confirm-sub{ font-size:13px; color:var(--muted); text-align:center; margin-top:6px; }
+
+  /* ---------- tracking ---------- */
+  .map-box{ height:190px; border-radius:20px; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;
+    background-color:#eff6ff; background-image:linear-gradient(#dbeafe 1px,transparent 1px),linear-gradient(90deg,#dbeafe 1px,transparent 1px); background-size:24px 24px; }
+  .map-pin-badge{ width:48px; height:48px; border-radius:999px; background:var(--rose); display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(225,29,72,.4); }
+  .eta-badge{ position:absolute; bottom:12px; left:12px; background:#fff; border-radius:12px; padding:8px 14px; box-shadow:0 4px 12px rgba(15,23,42,.1); display:flex; align-items:center; gap:6px; }
+  .timeline{ margin-top:20px; }
+  .tl-step{ display:flex; gap:14px; }
+  .tl-left{ display:flex; flex-direction:column; align-items:center; }
+  .tl-dot{ width:26px; height:26px; border-radius:999px; background:var(--line); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:var(--faint); }
+  .tl-dot.done{ background:#d1fae5; color:#10b981; }
+  .tl-dot.current{ background:var(--rose); color:#fff; }
+  .tl-line{ width:2px; flex:1; background:var(--line); min-height:26px; }
+  .tl-line.done{ background:#10b981; }
+  .tl-body{ padding-bottom:22px; }
+  .tl-label{ font-size:13px; font-weight:600; color:var(--ink); }
+  .tl-time{ font-size:11px; color:var(--faint); margin-top:2px; }
+  .pro-card{ margin-top:16px; padding:14px; display:flex; align-items:center; gap:12px; }
+  .pro-call-btn{ width:38px; height:38px; border-radius:999px; display:flex; align-items:center; justify-content:center; }
+
+  /* ---------- bookings ---------- */
+  .bookings-header{ background:#fff; padding:20px 20px 12px; position:sticky; top:0; z-index:10; border-bottom:1px solid var(--line); flex-shrink:0; }
+  .bookings-title{ font-size:24px; font-weight:700; color:var(--ink); }
+  .tabs{ display:flex; gap:8px; margin-top:16px; }
+  .tab-btn{ flex:1; text-align:center; padding:9px 0; border-radius:999px; font-size:12px; font-weight:700; background:var(--line); color:var(--muted); }
+  .tab-btn.active{ background:var(--ink); color:#fff; }
+  .booking-card{ padding:14px; width:100%; text-align:left; }
+  .booking-top{ display:flex; align-items:center; gap:12px; }
+  .divider{ border-top:1px solid var(--line); margin-top:12px; padding-top:12px; }
+  .pro-row{ display:flex; align-items:center; justify-content:space-between; }
+  .pro-left{ display:flex; align-items:center; gap:8px; }
+  .pro-avatar{ width:28px; height:28px; border-radius:999px; object-fit:cover; }
+  .pro-name{ font-size:12px; font-weight:600; color:var(--ink-2); }
+  .pro-rating{ display:flex; align-items:center; gap:3px; font-size:10px; color:var(--amber); margin-top:2px; }
+  .booking-price{ font-size:14px; font-weight:700; color:var(--ink); }
+  .full-btn{ width:100%; margin-top:12px; font-size:12px; font-weight:700; padding:11px 0; border-radius:12px; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .btn-dark{ background:var(--ink); color:#fff; }
+  .btn-outline{ background:#fff; border:1px solid #e2e8f0; color:var(--ink-2); }
+  .btn-primary-sm{ background:linear-gradient(90deg,var(--orange),var(--rose)); color:#fff; }
+  .no-pro-row{ display:flex; align-items:center; gap:8px; color:var(--faint); }
+  .no-pro-icon{ width:28px; height:28px; border-radius:999px; background:var(--line); display:flex; align-items:center; justify-content:center; }
+  .no-pro-row p{ font-size:11.5px; }
+  .row-2{ display:flex; gap:10px; margin-top:12px; }
+  .row-2 .full-btn{ margin-top:0; }
+
+  /* ---------- profile ---------- */
+  .profile-hero{ background:linear-gradient(135deg,var(--orange),var(--rose),var(--rose-dark)); padding:24px 20px 32px; position:relative; overflow:hidden; flex-shrink:0; }
+  .profile-hero .hero-blob-1{ right:-32px; top:-40px; width:144px; height:144px; }
+  .profile-row{ position:relative; display:flex; align-items:center; gap:16px; }
+  .profile-avatar{ width:64px; height:64px; border-radius:18px; object-fit:cover; box-shadow:0 0 0 4px rgba(255,255,255,.3); }
+  .profile-name{ color:#fff; font-size:20px; font-weight:700; }
+  .profile-meta{ color:rgba(255,255,255,.85); font-size:11.5px; margin-top:4px; display:flex; align-items:center; gap:6px; }
+  .edit-btn{ position:relative; margin-top:18px; background:rgba(255,255,255,.95); color:var(--rose); font-size:12px; font-weight:700; padding:10px 16px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; }
+  .stats-card{ margin:-20px 20px 0; display:grid; grid-template-columns:1fr 1fr; background:#fff; border-radius:18px; border:1px solid var(--line); box-shadow:0 12px 24px rgba(15,23,42,.08); position:relative; }
+  .stat-item{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:16px 0; width:100%; }
+  .stat-item:first-child{ border-right:1px solid var(--line); }
+  .stat-value{ font-size:14px; font-weight:700; color:var(--ink); }
+  .stat-value.money{ color:var(--emerald); }
+  .stat-label{ font-size:10.5px; color:var(--faint); }
+  .refer-card{ position:relative; margin-top:20px; border-radius:18px; padding:16px; overflow:hidden; background:linear-gradient(90deg,var(--rose),var(--orange)); display:flex; align-items:center; gap:12px; width:100%; text-align:left; }
+  .refer-blob{ position:absolute; right:-16px; bottom:-24px; width:96px; height:96px; border-radius:999px; background:rgba(255,255,255,.12); }
+  .refer-icon{ width:44px; height:44px; border-radius:14px; background:rgba(255,255,255,.22); display:flex; align-items:center; justify-content:center; flex-shrink:0; position:relative; }
+  .refer-title{ color:#fff; font-size:13.5px; font-weight:700; position:relative; }
+  .refer-sub{ color:rgba(255,255,255,.82); font-size:11px; margin-top:3px; position:relative; }
+  .share-btn{ position:relative; background:#fff; color:var(--rose); font-size:12px; font-weight:700; padding:8px 14px; border-radius:999px; flex-shrink:0; }
+  .addr-card{ padding:14px; display:flex; align-items:center; gap:12px; width:100%; text-align:left; }
+  .settings-card{ display:flex; flex-direction:column; }
+  .settings-item{ display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); width:100%; text-align:left; }
+  .settings-item:last-child{ border-bottom:none; }
+  .settings-icon{ width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .logout-btn{ width:100%; display:flex; align-items:center; justify-content:center; gap:8px; color:var(--rose); border:1px solid #fecdd3; background:#fff1f2; font-size:13px; font-weight:700; padding:13px 0; border-radius:16px; }
+
+  /* ---------- edit profile ---------- */
+  .avatar-edit-wrap{ position:relative; width:88px; height:88px; margin:20px auto 4px; }
+  .avatar-edit-wrap img{ width:88px; height:88px; border-radius:22px; object-fit:cover; }
+  .avatar-cam{ position:absolute; bottom:-6px; right:-6px; width:30px; height:30px; border-radius:999px; background:var(--rose); display:flex; align-items:center; justify-content:center; border:3px solid #fff; }
+  .input-field{ width:100%; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:13px 14px; font-size:13.5px; color:var(--ink); outline:none; }
+  .input-field:focus{ border-color:var(--rose); }
+  .input-field:disabled{ background:var(--line); color:var(--muted); }
+  .form-block{ margin-bottom:16px; }
+  .form-hint{ font-size:10.5px; color:var(--faint); margin-top:6px; }
+
+  /* ---------- notifications ---------- */
+  .notif-item{ display:flex; gap:12px; padding:14px 20px; border-bottom:1px solid var(--line); position:relative; }
+  .notif-dot{ position:absolute; right:20px; top:18px; width:8px; height:8px; border-radius:999px; background:var(--rose); }
+  .notif-title{ font-size:13px; font-weight:600; color:var(--ink); }
+  .notif-msg{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .notif-time{ font-size:10.5px; color:var(--faint); margin-top:4px; }
+  .group-label{ font-size:11px; font-weight:700; color:var(--faint); letter-spacing:.05em; padding:16px 20px 6px; }
+
+  /* ---------- wallet ---------- */
+  .balance-card{ margin:16px 20px 0; border-radius:20px; padding:22px; background:linear-gradient(135deg,var(--ink),#1e293b); position:relative; overflow:hidden; }
+  .balance-label{ color:rgba(255,255,255,.7); font-size:12px; }
+  .balance-value{ color:#fff; font-size:32px; font-weight:800; margin-top:6px; }
+  .balance-btn{ margin-top:16px; background:#fff; color:var(--ink); font-size:12px; font-weight:700; padding:9px 16px; border-radius:999px; }
+  .txn-item{ display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .txn-icon{ width:38px; height:38px; border-radius:999px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .txn-icon.credit{ background:#d1fae5; color:#10b981; } .txn-icon.debit{ background:#ffe4e6; color:#e11d48; }
+  .txn-amt{ font-size:13.5px; font-weight:700; }
+  .txn-amt.credit{ color:#10b981; } .txn-amt.debit{ color:#e11d48; }
+
+  /* ---------- refer ---------- */
+  .referral-box{ display:flex; align-items:center; justify-content:space-between; border:1.5px dashed var(--rose); border-radius:16px; padding:14px 16px; margin-top:16px; background:#fff1f2; }
+  .referral-code{ font-size:16px; font-weight:800; letter-spacing:.06em; color:var(--rose); }
+  .copy-btn{ display:flex; align-items:center; gap:6px; background:var(--rose); color:#fff; font-size:11.5px; font-weight:700; padding:8px 12px; border-radius:999px; flex-shrink:0; }
+  .share-row{ display:flex; gap:12px; margin-top:16px; }
+  .share-btn2{ flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 0; border-radius:14px; background:#fff; border:1px solid var(--line); }
+  .share-btn2 span{ font-size:10.5px; font-weight:600; color:var(--ink-2); }
+  .step-item{ display:flex; gap:12px; align-items:flex-start; margin-bottom:14px; }
+  .step-num{ width:24px; height:24px; border-radius:999px; background:#fff1f2; color:var(--rose); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .referral-row{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+
+  /* ---------- addresses ---------- */
+  .addr-list-item{ display:flex; align-items:center; gap:12px; padding:14px; }
+  .addr-actions{ display:flex; gap:6px; }
+  .icon-btn-sm{ width:30px; height:30px; border-radius:999px; background:var(--line); display:flex; align-items:center; justify-content:center; }
+  .add-addr-btn{ width:100%; display:flex; align-items:center; justify-content:center; gap:8px; padding:14px 0; border-radius:16px; border:1.5px dashed #cbd5e1; color:var(--muted); font-size:13px; font-weight:600; margin-top:4px; }
+
+  /* ---------- support ---------- */
+  .faq-item{ border-bottom:1px solid var(--line); }
+  .faq-item:last-child{ border-bottom:none; }
+  .faq-q{ width:100%; display:flex; align-items:center; justify-content:space-between; padding:14px 16px; text-align:left; font-size:13px; font-weight:600; color:var(--ink); gap:10px; }
+  .faq-q svg{ transition:transform .2s ease; flex-shrink:0; }
+  .faq-item.open .faq-q svg{ transform:rotate(180deg); }
+  .faq-a{ max-height:0; overflow:hidden; transition:max-height .25s ease; }
+  .faq-item.open .faq-a{ max-height:200px; }
+  .faq-a p{ padding:0 16px 14px; font-size:12px; color:var(--muted); line-height:1.6; }
+  .contact-row{ display:flex; gap:12px; margin-top:14px; }
+  .contact-btn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; padding:16px 0; border-radius:16px; background:#fff; border:1px solid var(--line); }
+  .contact-btn span{ font-size:12px; font-weight:600; color:var(--ink-2); }
+
+  /* ---------- review ---------- */
+  .star-row{ display:flex; justify-content:center; gap:8px; margin:20px 0 8px; }
+  .star-btn{ width:40px; height:40px; }
+  .tag-wrap{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; justify-content:center; }
+  .tag-chip{ padding:8px 14px; border-radius:999px; border:1.5px solid var(--line); font-size:12px; font-weight:600; color:var(--ink-2); background:#fff; }
+  .tag-chip.selected{ background:var(--rose); border-color:var(--rose); color:#fff; }
+
+  /* ---------- bottom nav ---------- */
+  .bottom-nav{ height:76px; background:#fff; border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-around; padding:0 8px; flex-shrink:0; position:relative; z-index:20; }
+  .bottom-nav.hidden{ display:none; }
+  .nav-btn{ flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; color:var(--faint); }
+  .nav-btn.active{ color:var(--rose); }
+  .nav-icon-wrap{ position:relative; }
+  .nav-badge{ position:absolute; top:-6px; right:-9px; background:var(--rose); color:#fff; font-size:9px; font-weight:700; width:16px; height:16px; border-radius:999px; display:flex; align-items:center; justify-content:center; }
+  .nav-label{ font-size:10px; font-weight:600; }
+  .home-indicator-row{ height:8px; background:#fff; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  .home-indicator{ width:128px; height:4px; background:#000; border-radius:999px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1 class="heading">GharSeva — Complete App Prototype</h1>
+  <p>Snabbit / Urban-Company inspired UI · full flow, tap around to explore</p>
+  <div class="flowbar">
+    <button data-nav="splash">Splash</button>
+    <button data-nav="home">Home</button>
+    <button data-nav="categories">Categories</button>
+    <button data-nav="bookings">Bookings</button>
+    <button data-nav="profile">Profile</button>
+    <button data-nav="notifications">Notifications</button>
+    <button data-nav="wallet">Wallet</button>
+    <button data-nav="refer">Refer & Earn</button>
+    <button data-nav="support">Support</button>
+  </div>
+</div>
+
+<div class="phone">
+  <div class="phone-inner">
+
+    <div class="status-bar">
+      <span class="status-time">1:15</span>
+      <div class="notch"></div>
+      <div class="status-right">
+        <div class="signal-bars"><span></span><span></span><span></span><span></span></div>
+        <span class="lte-label">LTE</span>
+        <div class="battery"><div class="battery-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="screens">
+
+      <!-- ================= SPLASH ================= -->
+      <div id="screen-splash" class="screen">
+        <div class="pre-screen">
+          <div class="logo-mark"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg></div>
+          <p class="brand-title heading">GharSeva</p>
+          <p class="brand-tagline">Home services, done right.</p>
+          <div class="dots-row"><span class="dot active"></span><span class="dot"></span><span class="dot"></span></div>
+          <button class="btn-full primary tap" data-nav="onboarding">Continue</button>
+        </div>
+      </div>
+
+      <!-- ================= ONBOARDING ================= -->
+      <div id="screen-onboarding" class="screen hidden">
+        <div class="pre-screen">
+          <div class="logo-mark" style="background:linear-gradient(135deg,#38bdf8,#6366f1);"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></div>
+          <p class="brand-title heading" style="font-size:22px;">Verified pros,<br/>at your doorstep</p>
+          <p class="brand-tagline">Book trusted, background-checked professionals for every home need — in minutes.</p>
+          <div class="dots-row"><span class="dot"></span><span class="dot active"></span><span class="dot"></span></div>
+          <button class="btn-full primary tap" data-nav="login">Get Started</button>
+          <button class="btn-full ghost tap" data-nav="home">Skip for now</button>
+        </div>
+      </div>
+
+      <!-- ================= LOGIN ================= -->
+      <div id="screen-login" class="screen hidden">
+        <div class="pre-screen" style="justify-content:flex-start; padding-top:60px;">
+          <p class="brand-title heading" style="align-self:flex-start; font-size:22px;">Welcome back 👋</p>
+          <p class="brand-tagline" style="align-self:flex-start;">Enter your phone number to continue</p>
+          <div class="field-block">
+            <span class="field-label">Mobile Number</span>
+            <div class="phone-field">
+              <span class="cc">🇮🇳 +91</span>
+              <input type="tel" placeholder="98765 43210" maxlength="10" />
+            </div>
+          </div>
+          <button class="btn-full primary tap" data-nav="otp" style="margin-top:24px;">Send OTP</button>
+          <p class="legal-note">By continuing, you agree to GharSeva's <b>Terms of Service</b> and <b>Privacy Policy</b>.</p>
+        </div>
+      </div>
+
+      <!-- ================= OTP ================= -->
+      <div id="screen-otp" class="screen hidden">
+        <div class="pre-screen" style="justify-content:flex-start; padding-top:60px;">
+          <p class="brand-title heading" style="align-self:flex-start; font-size:22px;">Verify your number</p>
+          <p class="brand-tagline" style="align-self:flex-start;">We've sent a 4-digit code to +91 98765 43210</p>
+          <div class="otp-row">
+            <input class="otp-box" maxlength="1" value="4" />
+            <input class="otp-box" maxlength="1" value="2" />
+            <input class="otp-box" maxlength="1" value="1" />
+            <input class="otp-box" maxlength="1" value="7" />
+          </div>
+          <button class="link-center tap" style="align-self:center;">Resend code in 00:28</button>
+          <button class="btn-full primary tap" data-nav="home" style="margin-top:22px;">Verify & Continue</button>
+        </div>
+      </div>
+
+      <!-- ================= HOME ================= -->
+      <div id="screen-home" class="screen hidden">
+        <div class="home-topbar">
+          <div class="home-toprow">
+            <button class="location-btn tap" data-nav="home">
+              <span class="icon-circle">
+                <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-7.58 7-12A7 7 0 0 0 5 10c0 4.42 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+              </span>
+              <span class="location-text">
+                <span class="location-label">DELIVER TO</span>
+                <span class="location-value">Indore, MP
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </span>
+              </span>
+            </button>
+            <div class="top-actions">
+              <button class="bell-btn tap" data-nav="notifications"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-dot"></span></button>
+              <button data-nav="profile" class="tap"><img class="avatar-sm" src="https://i.pravatar.cc/150?img=13" alt="profile" /></button>
+            </div>
+          </div>
+          <button class="search-wrap tap" data-nav="search" style="width:100%;border:none;background:none;padding:0;display:block;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="search-input">Search 'AC service', 'deep cleaning'…</span>
+          </button>
+        </div>
+
+        <div class="grow-scroll">
+        <div class="marquee">
+          <div class="marquee-track">
+            <span class="marquee-item">🧽 Deep Cleaning from ₹499!</span>
+            <span class="marquee-item">⚡ Use code GHAR50 for 50% Off!</span>
+            <span class="marquee-item">🧽 Deep Cleaning from ₹499!</span>
+            <span class="marquee-item">⚡ Use code GHAR50 for 50% Off!</span>
+          </div>
+        </div>
+
+        <div class="pad">
+          <div class="hero">
+            <div class="hero-blob-1"></div><div class="hero-blob-2"></div>
+            <span class="hero-badge">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
+              10 MIN SERVICE
+            </span>
+            <p class="hero-title heading">GharSeva<br/>Experts</p>
+            <p class="hero-sub">Top-rated professionals for all your home needs.</p>
+            <button class="hero-btn tap" data-nav="categories">Book Now</button>
+            <svg class="hero-icon" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 12 5.5 5.5a2.1 2.1 0 0 1-3 3L12 15"/><path d="m9 12 1.5-1.5"/><path d="M3 21l3-3"/><path d="m14 6-3.5 3.5-3-3L11 3l3 3Z"/></svg>
+          </div>
+
+          <div class="section">
+            <p class="section-title heading">What do you need?</p>
+            <div class="cat-grid" id="homeCatGrid"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-row">
+              <p class="section-title heading">Your Schedule</p>
+              <button class="section-link tap" data-nav="bookings">See All</button>
+            </div>
+            <button class="card schedule-card tap" data-nav="tracking">
+              <span class="tile bg-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
+              <span class="grow">
+                <p class="item-title">Plumbing Service <span style="color:var(--faint);font-weight:400;">×2</span></p>
+                <p class="item-sub">Today, 4:30 PM · Raj Patel</p>
+              </span>
+              <span class="chip chip-blue">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                Upcoming
+              </span>
+            </button>
+          </div>
+
+          <div class="section">
+            <div class="section-row">
+              <p class="section-title heading">Most Booked</p>
+              <button class="section-link tap" data-nav="categories">See All</button>
+            </div>
+            <div class="scroll-row">
+              <button class="booked-card tap" data-action="open-category" data-cat="electrical">
+                <div class="booked-cover" style="background:linear-gradient(135deg,#fcd34d,#f97316);">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>
+                  <span class="booked-badge">🔥 Popular</span>
+                </div>
+                <div class="booked-body">
+                  <p class="booked-name">Electrical</p>
+                  <div class="booked-meta">
+                    <span class="booked-price">Starts at ₹249</span>
+                    <span class="booked-rating"><svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.8</span>
+                  </div>
+                </div>
+              </button>
+              <button class="booked-card tap" data-action="open-category" data-cat="ac">
+                <div class="booked-cover" style="background:linear-gradient(135deg,#67e8f9,#3b82f6);">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1M2 12h20"/></svg>
+                  <span class="booked-badge" style="color:#2563eb;">✨ New</span>
+                </div>
+                <div class="booked-body">
+                  <p class="booked-name">AC Service</p>
+                  <div class="booked-meta">
+                    <span class="booked-price">Starts at ₹599</span>
+                    <span class="booked-rating"><svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.9</span>
+                  </div>
+                </div>
+              </button>
+              <button class="booked-card tap" data-action="open-category" data-cat="cleaning">
+                <div class="booked-cover" style="background:linear-gradient(135deg,#6ee7b7,#0d9488);">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M19 5l-2 2M21 12h-3M19 19l-2-2M12 18v3M5 19l2-2M3 12h3M5 5l2 2"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div class="booked-body">
+                  <p class="booked-name">Deep Cleaning</p>
+                  <div class="booked-meta">
+                    <span class="booked-price">Starts at ₹499</span>
+                    <span class="booked-rating"><svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.7</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+        </div>
+      </div>
+
+      <!-- ================= SEARCH ================= -->
+      <div id="screen-search" class="screen hidden">
+        <div class="search-header">
+          <button class="back-btn tap" data-nav="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <div class="search-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="searchInput" class="search-input" placeholder="Search services…" autocomplete="off" />
+          </div>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <p class="label-small" style="margin-top:0;">RECENT SEARCHES</p>
+          <div>
+            <span class="recent-chip">AC Service</span>
+            <span class="recent-chip">Deep Cleaning</span>
+            <span class="recent-chip">Plumber</span>
+          </div>
+          <p class="label-small">ALL SERVICES</p>
+          <div id="searchResults" class="card" style="overflow:hidden;"></div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= ALL CATEGORIES ================= -->
+      <div id="screen-categories" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">All Categories</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="cat-grid" id="allCatGrid"></div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= SERVICE LIST ================= -->
+      <div id="screen-service-list" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="categories"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <span class="tile" id="svcHeaderIcon" style="width:44px;height:44px;"></span>
+          <div>
+            <p class="sub-title" id="svcHeaderName">Electrical</p>
+            <p class="item-sub" id="svcHeaderSub">Wiring, outlets & fans</p>
+          </div>
+        </div>
+        <div class="grow-scroll pad">
+          <div class="avail-banner">
+            <span class="pulse-dot"></span>
+            <span class="avail-text">Pros available now · Avg arrival 22 min</span>
+          </div>
+          <p class="label-small">CHOOSE A SERVICE</p>
+          <div class="service-list" id="svcList"></div>
+
+          <p class="label-small">WHY CHOOSE US</p>
+          <div class="card why-grid">
+            <div class="why-item"><span class="why-icon bg-rose"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="why-label">Verified pros</span></div>
+            <div class="why-item"><span class="why-icon bg-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg></span><span class="why-label">Certified & trained</span></div>
+            <div class="why-item"><span class="why-icon bg-emerald"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="M13 15c4 0 7-2 7-5M6 18c1.5 1.5 4 2 7 2"/></svg></span><span class="why-label">Price match</span></div>
+            <div class="why-item"><span class="why-icon bg-amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span><span class="why-label">Free reschedule</span></div>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= SERVICE DETAIL / SCHEDULE ================= -->
+      <div id="screen-service-detail" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="service-list"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <span class="tile" id="svdIcon" style="width:44px;height:44px;"></span>
+          <div><p class="sub-title" id="svdName">Service</p><p class="item-sub" id="svdPrice">₹0</p></div>
+        </div>
+        <div class="grow-scroll pad">
+          <p class="label-small" style="margin-top:16px;">SELECT DATE</p>
+          <div class="chip-scroll" id="dateChips"></div>
+
+          <p class="label-small">SELECT TIME SLOT</p>
+          <div class="time-wrap">
+            <button class="time-chip tap active" data-action="select-time">9:00 AM</button>
+            <button class="time-chip tap" data-action="select-time">11:00 AM</button>
+            <button class="time-chip tap" data-action="select-time">1:00 PM</button>
+            <button class="time-chip tap" data-action="select-time">3:00 PM</button>
+            <button class="time-chip tap" data-action="select-time">5:00 PM</button>
+            <button class="time-chip tap" data-action="select-time">7:00 PM</button>
+          </div>
+
+          <p class="label-small">ANY SPECIFIC INSTRUCTIONS?</p>
+          <textarea class="textarea-field" placeholder="E.g. Ring the doorbell twice, park in visitor slot…"></textarea>
+          <div style="height:20px;"></div>
+        </div>
+        <div class="sticky-footer">
+          <div class="footer-row">
+            <span class="footer-price" id="svdFooterPrice">₹249<span>Total (excl. fees)</span></span>
+            <button class="footer-btn tap" data-nav="address-select">Continue</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= ADDRESS SELECT ================= -->
+      <div id="screen-address-select" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="service-detail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Select Address</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <button class="radio-card selected tap" data-action="select-radio" data-group="address">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-orange" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 12-7.5 9 7.5"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg></span>
+            <span class="grow"><p class="item-title">Home</p><p class="item-sub">201, Silver Residency, Indore, Madhya Pradesh</p></span>
+          </button>
+          <button class="radio-card tap" data-action="select-radio" data-group="address">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-blue" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></span>
+            <span class="grow"><p class="item-title">Work</p><p class="item-sub">4th Floor, Vijay Nagar, Indore, Madhya Pradesh</p></span>
+          </button>
+          <button class="add-addr-btn tap" data-nav="addresses">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add New Address
+          </button>
+          <div style="height:20px;"></div>
+        </div>
+        <div class="sticky-footer">
+          <button class="btn-full primary tap" data-nav="payment">Continue to Payment</button>
+        </div>
+      </div>
+
+      <!-- ================= PAYMENT ================= -->
+      <div id="screen-payment" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="address-select"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Payment</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <button class="radio-card selected tap" data-action="select-radio" data-group="payment">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-purple" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
+            <span class="grow"><p class="item-title">UPI</p><p class="item-sub">Pay via Google Pay, PhonePe, Paytm</p></span>
+          </button>
+          <button class="radio-card tap" data-action="select-radio" data-group="payment">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-blue" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span>
+            <span class="grow"><p class="item-title">Credit / Debit Card</p><p class="item-sub">Visa, Mastercard, RuPay accepted</p></span>
+          </button>
+          <button class="radio-card tap" data-action="select-radio" data-group="payment">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-emerald" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1"/><path d="M20 12h-3a2 2 0 0 0 0 4h3v-4Z"/></svg></span>
+            <span class="grow"><p class="item-title">GharSeva Wallet</p><p class="item-sub">₹50 available</p></span>
+          </button>
+          <button class="radio-card tap" data-action="select-radio" data-group="payment">
+            <span class="radio-dot"><span class="radio-dot-fill"></span></span>
+            <span class="tile bg-amber" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 4"/></svg></span>
+            <span class="grow"><p class="item-title">Cash After Service</p><p class="item-sub">Pay the pro directly, in cash</p></span>
+          </button>
+
+          <p class="label-small">BILL SUMMARY</p>
+          <div class="card summary-card">
+            <div class="summary-line"><span id="paySvcName">Service</span><span id="paySvcPrice">₹0</span></div>
+            <div class="summary-line"><span>Convenience Fee</span><span>₹29</span></div>
+            <div class="summary-total"><span>Total</span><span id="payTotal">₹0</span></div>
+          </div>
+          <div style="height:20px;"></div>
+        </div>
+        <div class="sticky-footer">
+          <button class="btn-full primary tap" data-action="confirm-payment" id="payBtn">Pay ₹0 & Confirm</button>
+        </div>
+      </div>
+
+      <!-- ================= CONFIRMATION ================= -->
+      <div id="screen-confirmation" class="screen hidden">
+        <div class="grow-scroll pad" style="padding-top:60px;">
+          <div class="confirm-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <p class="confirm-title heading">Booking Confirmed!</p>
+          <p class="confirm-sub">Your pro will be assigned shortly. We'll notify you once they're on the way.</p>
+
+          <div class="card" style="margin-top:28px; padding:16px;">
+            <div class="summary-line"><span>Service</span><span id="confServiceName" style="font-weight:700;color:var(--ink);">—</span></div>
+            <div class="summary-line"><span>Date & Time</span><span style="font-weight:600;color:var(--ink-2);">Today, 9:00 AM</span></div>
+            <div class="summary-line"><span>Address</span><span style="font-weight:600;color:var(--ink-2);">Home, Indore</span></div>
+            <div class="summary-total"><span>Amount Paid</span><span id="confAmount">₹0</span></div>
+          </div>
+
+          <button class="btn-full primary tap" data-nav="tracking" style="margin-top:26px;">Track Order</button>
+          <button class="btn-full ghost tap" data-nav="home">Back to Home</button>
+        </div>
+      </div>
+
+      <!-- ================= TRACKING ================= -->
+      <div id="screen-tracking" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="bookings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Track Your Pro</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="map-box">
+            <span class="map-pin-badge"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-7.58 7-12A7 7 0 0 0 5 10c0 4.42 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+            <span class="eta-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><b style="font-size:12px;">12 min</b> away</span>
+          </div>
+
+          <div class="card pro-card">
+            <img class="pro-avatar" style="width:48px;height:48px;" src="https://i.pravatar.cc/150?img=33" />
+            <div class="grow"><p class="item-title">Raj Patel</p><p class="pro-rating"><svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.7 · Plumbing Expert</p></div>
+            <span class="pro-call-btn bg-emerald"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8.1 9.7a16 16 0 0 0 6.2 6.2l1.2-1.2a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"/></svg></span>
+            <span class="pro-call-btn bg-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+          </div>
+
+          <div class="timeline">
+            <div class="tl-step">
+              <div class="tl-left"><span class="tl-dot done"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span class="tl-line done"></span></div>
+              <div class="tl-body"><p class="tl-label">Booking Confirmed</p><p class="tl-time">9:02 AM</p></div>
+            </div>
+            <div class="tl-step">
+              <div class="tl-left"><span class="tl-dot done"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span class="tl-line done"></span></div>
+              <div class="tl-body"><p class="tl-label">Pro Assigned — Raj Patel</p><p class="tl-time">9:05 AM</p></div>
+            </div>
+            <div class="tl-step">
+              <div class="tl-left"><span class="tl-dot current"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h13l4-6H7"/><circle cx="7" cy="18" r="1.7"/><circle cx="16" cy="18" r="1.7"/></svg></span><span class="tl-line"></span></div>
+              <div class="tl-body"><p class="tl-label">Pro is on the way</p><p class="tl-time">ETA 12 min</p></div>
+            </div>
+            <div class="tl-step">
+              <div class="tl-left"><span class="tl-dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span><span class="tl-line"></span></div>
+              <div class="tl-body"><p class="tl-label">Service in Progress</p><p class="tl-time">Pending</p></div>
+            </div>
+            <div class="tl-step">
+              <div class="tl-left"><span class="tl-dot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></span></div>
+              <div class="tl-body"><p class="tl-label">Completed</p><p class="tl-time">Pending</p></div>
+            </div>
+          </div>
+          <div style="height:20px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= BOOKINGS ================= -->
+      <div id="screen-bookings" class="screen hidden">
+        <div class="bookings-header">
+          <p class="bookings-title heading">My Bookings</p>
+          <div class="tabs">
+            <button class="tab-btn active tap" data-tab="upcoming">Upcoming 1</button>
+            <button class="tab-btn tap" data-tab="past">Past 4</button>
+          </div>
+        </div>
+        <div class="grow-scroll">
+        <div id="bookings-upcoming" class="pad" style="padding-top:16px;">
+          <div class="card booking-card">
+            <div class="booking-top">
+              <span class="tile bg-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
+              <button class="grow tap" style="text-align:left;" data-nav="booking-detail"><p class="item-title">Plumbing Service</p><p class="item-sub">Today · 4:30 PM</p></button>
+              <span class="chip chip-blue"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Upcoming</span>
+            </div>
+            <div class="divider pro-row">
+              <div class="pro-left">
+                <img class="pro-avatar" src="https://i.pravatar.cc/150?img=33" />
+                <div><p class="pro-name">Raj Patel</p><span class="pro-rating"><svg width="9" height="9" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.7 · Verified Pro</span></div>
+              </div>
+              <p class="booking-price">₹299</p>
+            </div>
+            <button class="full-btn btn-dark tap" data-nav="tracking"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-7.58 7-12A7 7 0 0 0 5 10c0 4.42 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>Track Pro</button>
+          </div>
+        </div>
+
+        <div id="bookings-past" class="pad hidden" style="padding-top:16px;">
+          <div class="card booking-card" style="margin-bottom:12px;">
+            <div class="booking-top">
+              <span class="tile bg-emerald"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M19 5l-2 2M21 12h-3M19 19l-2-2M12 18v3M5 19l2-2M3 12h3M5 5l2 2"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <div class="grow"><p class="item-title">Deep Home Cleaning</p><p class="item-sub">Jul 10, 2026 · 11:00 AM</p></div>
+              <span class="chip chip-green"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Completed</span>
+            </div>
+            <div class="divider pro-row">
+              <div class="pro-left">
+                <img class="pro-avatar" src="https://i.pravatar.cc/150?img=45" />
+                <div><p class="pro-name">Meena Sharma</p><span class="pro-rating"><svg width="9" height="9" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.9 · Verified Pro</span></div>
+              </div>
+              <p class="booking-price">₹499</p>
+            </div>
+            <div class="row-2">
+              <button class="full-btn btn-outline tap" data-action="open-category" data-cat="cleaning">Book Again</button>
+              <button class="full-btn btn-primary-sm tap" data-nav="review">Rate & Review</button>
+            </div>
+          </div>
+
+          <div class="card booking-card" style="margin-bottom:12px;">
+            <div class="booking-top">
+              <span class="tile bg-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
+              <div class="grow"><p class="item-title">Plumbing Service <span style="color:var(--faint);font-weight:400;">×2</span></p><p class="item-sub">Jul 14, 2026 · 2:20 PM</p></div>
+              <span class="chip chip-rose"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Cancelled</span>
+            </div>
+            <div class="divider pro-row">
+              <div class="pro-left">
+                <img class="pro-avatar" src="https://i.pravatar.cc/150?img=33" />
+                <div><p class="pro-name">Raj Patel</p><span class="pro-rating"><svg width="9" height="9" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.7 · Verified Pro</span></div>
+              </div>
+              <p class="booking-price">₹299</p>
+            </div>
+            <button class="full-btn btn-outline tap" data-action="open-category" data-cat="plumbing">Rebook</button>
+          </div>
+
+          <div class="card booking-card" style="margin-bottom:12px;">
+            <div class="booking-top">
+              <span class="tile bg-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
+              <div class="grow"><p class="item-title">Plumbing Service <span style="color:var(--faint);font-weight:400;">×2</span></p><p class="item-sub">Jul 14, 2026 · 2:17 PM</p></div>
+              <span class="chip chip-rose"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Cancelled</span>
+            </div>
+            <div class="divider no-pro-row">
+              <span class="no-pro-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5m0-5-5 5"/></svg></span>
+              <p>No professional assigned · service not started</p>
+            </div>
+          </div>
+
+          <div class="card booking-card">
+            <div class="booking-top">
+              <span class="tile bg-slate"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><path d="M12 17h.01"/></svg></span>
+              <div class="grow"><p class="item-title">General Service Request</p><p class="item-sub">Jul 13, 2026 · 10:43 AM</p></div>
+              <span class="chip chip-rose"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>Cancelled</span>
+            </div>
+            <div class="divider no-pro-row">
+              <span class="no-pro-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5m0-5-5 5"/></svg></span>
+              <p>No professional assigned · price pending</p>
+            </div>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+        </div>
+      </div>
+
+      <!-- ================= BOOKING DETAIL ================= -->
+      <div id="screen-booking-detail" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="bookings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Booking Details</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="card" style="padding:16px;">
+            <div class="booking-top">
+              <span class="tile bg-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span>
+              <div class="grow"><p class="item-title">Plumbing Service</p><p class="item-sub">Booking ID: JOB-58231</p></div>
+              <span class="chip chip-blue">Upcoming</span>
+            </div>
+          </div>
+
+          <p class="label-small">SCHEDULE</p>
+          <div class="card" style="padding:14px; display:flex; gap:12px; align-items:center;">
+            <span class="tile bg-slate" style="width:36px;height:36px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+            <div><p class="item-title">Today, 4:30 PM</p><p class="item-sub">Estimated duration: 45 min</p></div>
+          </div>
+
+          <p class="label-small">SERVICE PROVIDER</p>
+          <div class="card" style="padding:14px; display:flex; align-items:center; gap:12px;">
+            <img class="pro-avatar" style="width:44px;height:44px;" src="https://i.pravatar.cc/150?img=33" />
+            <div class="grow"><p class="item-title">Raj Patel</p><p class="pro-rating"><svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg>4.7 · Verified Pro</p></div>
+            <span class="pro-call-btn bg-emerald"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8.1 9.7a16 16 0 0 0 6.2 6.2l1.2-1.2a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"/></svg></span>
+          </div>
+
+          <p class="label-small">ADDRESS</p>
+          <div class="card" style="padding:14px; display:flex; gap:12px; align-items:center;">
+            <span class="tile bg-orange" style="width:36px;height:36px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 12-7.5 9 7.5"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg></span>
+            <p class="item-title">201, Silver Residency, Indore, MP</p>
+          </div>
+
+          <p class="label-small">BILL SUMMARY</p>
+          <div class="card summary-card">
+            <div class="summary-line"><span>Plumbing Service ×2</span><span>₹270</span></div>
+            <div class="summary-line"><span>Convenience Fee</span><span>₹29</span></div>
+            <div class="summary-total"><span>Total Paid</span><span>₹299</span></div>
+          </div>
+
+          <div class="row-2" style="margin-top:20px;">
+            <button class="full-btn btn-outline tap" data-nav="bookings">Cancel Booking</button>
+            <button class="full-btn btn-primary-sm tap" data-nav="tracking">Track Pro</button>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= REVIEW ================= -->
+      <div id="screen-review" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="bookings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Rate & Review</p>
+        </div>
+        <div id="reviewForm" class="grow-scroll pad" style="padding-top:20px;">
+          <div style="text-align:center;">
+            <img src="https://i.pravatar.cc/150?img=45" style="width:64px;height:64px;border-radius:999px;object-fit:cover;margin:0 auto;" />
+            <p class="item-title" style="margin-top:10px;">Meena Sharma</p>
+            <p class="item-sub">Deep Home Cleaning · Jul 10, 2026</p>
+          </div>
+          <div class="star-row">
+            <button class="star-btn tap" data-action="rate-star" data-idx="0"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></button>
+            <button class="star-btn tap" data-action="rate-star" data-idx="1"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></button>
+            <button class="star-btn tap" data-action="rate-star" data-idx="2"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></button>
+            <button class="star-btn tap" data-action="rate-star" data-idx="3"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></button>
+            <button class="star-btn tap" data-action="rate-star" data-idx="4"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.6"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></button>
+          </div>
+          <p style="text-align:center; font-size:12px; color:var(--faint);">Tap a star to rate your experience</p>
+          <div class="tag-wrap">
+            <button class="tag-chip tap" data-action="toggle-tag">Professional</button>
+            <button class="tag-chip tap" data-action="toggle-tag">On Time</button>
+            <button class="tag-chip tap" data-action="toggle-tag">Great Work</button>
+            <button class="tag-chip tap" data-action="toggle-tag">Friendly</button>
+            <button class="tag-chip tap" data-action="toggle-tag">Value for Money</button>
+          </div>
+          <textarea class="textarea-field" style="margin-top:18px;" placeholder="Share more about your experience (optional)…"></textarea>
+          <button class="btn-full primary tap" data-action="submit-review" style="margin-top:20px;">Submit Review</button>
+        </div>
+        <div id="reviewThanks" class="grow-scroll pad hidden" style="padding-top:60px;">
+          <div class="confirm-icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3 1.2-6.9-5-4.9 6.9-1L12 2Z"/></svg></div>
+          <p class="confirm-title heading">Thanks for the feedback!</p>
+          <p class="confirm-sub">Your review helps other customers and keeps our pros accountable.</p>
+          <button class="btn-full primary tap" data-nav="bookings" style="margin-top:24px;">Back to Bookings</button>
+        </div>
+      </div>
+
+      <!-- ================= PROFILE ================= -->
+      <div id="screen-profile" class="screen hidden">
+        <div class="grow-scroll">
+        <div class="profile-hero">
+          <div class="hero-blob-1"></div>
+          <div class="profile-row">
+            <img class="profile-avatar" src="https://i.pravatar.cc/150?img=13" />
+            <div>
+              <p class="profile-name heading">Jayant</p>
+              <p class="profile-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>dummy_1781622638603</p>
+              <p class="profile-meta"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>parmarjayant987@gmail.com</p>
+            </div>
+          </div>
+          <button class="edit-btn tap" data-nav="edit-profile"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit Profile</button>
+        </div>
+
+        <div class="stats-card">
+          <button class="stat-item tap" data-nav="bookings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+            <p class="stat-value">5</p><p class="stat-label">My Bookings</p>
+          </button>
+          <button class="stat-item tap" data-nav="wallet">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1"/><path d="M20 12h-3a2 2 0 0 0 0 4h3v-4Z"/></svg>
+            <p class="stat-value money">₹50</p><p class="stat-label">GharSeva Money</p>
+          </button>
+        </div>
+
+        <div class="pad" style="margin-top:20px;">
+          <button class="refer-card tap" data-nav="refer">
+            <div class="refer-blob"></div>
+            <span class="refer-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M12 8c-1.5 0-3.5-1-3.5-3S10 2 12 4c2-2 3.5-1 3.5 1S13.5 8 12 8Z"/></svg></span>
+            <span style="flex:1;position:relative;">
+              <p class="refer-title">Refer & Earn ₹150</p>
+              <p class="refer-sub">Invite friends and earn rewards!</p>
+            </span>
+            <span class="share-btn">Share</span>
+          </button>
+        </div>
+
+        <div class="pad" style="margin-top:22px;">
+          <p class="label-small" style="margin-top:0;">SAVED ADDRESS</p>
+          <button class="card addr-card tap" data-nav="addresses">
+            <span class="tile" style="width:40px;height:40px;background:#fff1ec;color:var(--orange);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg></span>
+            <span class="grow"><p class="label-small" style="margin:0;">HOME</p><p class="item-title" style="margin-top:2px;">Indore, Madhya Pradesh</p></span>
+            <span class="section-link">Edit</span>
+          </button>
+        </div>
+
+        <div class="pad" style="margin-top:22px;">
+          <p class="label-small" style="margin-top:0;">PREFERENCES & LEGALS</p>
+          <div class="card settings-card">
+            <button class="settings-item tap"><span class="settings-icon bg-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg></span><span class="grow item-title" style="font-weight:500;">About Us</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="settings-item tap"><span class="settings-icon bg-slate"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg></span><span class="grow item-title" style="font-weight:500;">Terms of Services</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="settings-item tap"><span class="settings-icon bg-emerald"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg></span><span class="grow item-title" style="font-weight:500;">Privacy Policy</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="settings-item tap" data-nav="support"><span class="settings-icon bg-amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M21 14a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2h3v3ZM3 14a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-1a2 2 0 0 0-2-2H3v3Z"/></svg></span><span class="grow item-title" style="font-weight:500;">Help & Support</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </div>
+
+        <div class="pad" style="margin-top:22px;">
+          <button class="logout-btn tap" data-nav="login"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Log Out</button>
+        </div>
+        <div style="height:32px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= EDIT PROFILE ================= -->
+      <div id="screen-edit-profile" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Edit Profile</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:8px;">
+          <div class="avatar-edit-wrap">
+            <img src="https://i.pravatar.cc/150?img=13" />
+            <span class="avatar-cam"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+          </div>
+          <div style="height:24px;"></div>
+          <div class="form-block">
+            <span class="field-label">Full Name</span>
+            <input class="input-field" value="Jayant" />
+          </div>
+          <div class="form-block">
+            <span class="field-label">Email Address</span>
+            <input class="input-field" value="parmarjayant987@gmail.com" />
+          </div>
+          <div class="form-block">
+            <span class="field-label">Mobile Number</span>
+            <input class="input-field" value="+91 98765 43210" disabled />
+            <p class="form-hint">Phone number can't be changed. Contact support if needed.</p>
+          </div>
+          <button class="btn-full primary tap" data-nav="profile" style="margin-top:12px;">Save Changes</button>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= NOTIFICATIONS ================= -->
+      <div id="screen-notifications" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="home"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Notifications</p>
+        </div>
+        <div class="grow-scroll">
+          <p class="group-label">TODAY</p>
+          <div class="notif-item"><span class="notif-dot"></span><span class="tile bg-blue" style="width:38px;height:38px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span><div><p class="notif-title">Your pro is on the way!</p><p class="notif-msg">Raj Patel is heading to your address for Plumbing Service.</p><p class="notif-time">10 min ago</p></div></div>
+          <div class="notif-item"><span class="notif-dot"></span><span class="tile bg-rose" style="width:38px;height:38px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/></svg></span><div><p class="notif-title">You earned ₹150!</p><p class="notif-msg">Your referral Sarah just completed her first booking.</p><p class="notif-time">2 hr ago</p></div></div>
+          <p class="group-label">EARLIER</p>
+          <div class="notif-item"><span class="tile bg-emerald" style="width:38px;height:38px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div><p class="notif-title">Booking completed</p><p class="notif-msg">Deep Home Cleaning is complete. Rate your experience.</p><p class="notif-time">Jul 10</p></div></div>
+          <div class="notif-item"><span class="tile bg-amber" style="width:38px;height:38px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></span><div><p class="notif-title">Flat 50% off Electrical</p><p class="notif-msg">Use code GHAR50 on your next electrical booking.</p><p class="notif-time">Jul 8</p></div></div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= WALLET ================= -->
+      <div id="screen-wallet" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">GharSeva Wallet</p>
+        </div>
+        <div class="grow-scroll">
+          <div class="balance-card">
+            <div class="hero-blob-1" style="width:100px;height:100px;"></div>
+            <p class="balance-label">Available Balance</p>
+            <p class="balance-value">₹50</p>
+            <button class="balance-btn tap">+ Add Money</button>
+          </div>
+          <div class="pad">
+            <p class="label-small">RECENT TRANSACTIONS</p>
+            <div class="txn-item"><span class="txn-icon credit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/></svg></span><div class="grow"><p class="item-title">Referral Bonus — Sarah joined</p><p class="item-sub">Jul 15, 2026</p></div><span class="txn-amt credit">+₹150</span></div>
+            <div class="txn-item"><span class="txn-icon debit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg></span><div class="grow"><p class="item-title">Used on Booking JOB-58120</p><p class="item-sub">Jul 14, 2026</p></div><span class="txn-amt debit">-₹100</span></div>
+            <div class="txn-item"><span class="txn-icon credit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M19 5l-2 2M21 12h-3M19 19l-2-2M12 18v3M5 19l2-2M3 12h3M5 5l2 2"/><circle cx="12" cy="12" r="3"/></svg></span><div class="grow"><p class="item-title">Cashback — Deep Cleaning</p><p class="item-sub">Jul 10, 2026</p></div><span class="txn-amt credit">+₹25</span></div>
+            <div class="txn-item" style="border-bottom:none;"><span class="txn-icon credit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg></span><div class="grow"><p class="item-title">Welcome Bonus</p><p class="item-sub">Jul 1, 2026</p></div><span class="txn-amt credit">+₹25</span></div>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= REFER & EARN ================= -->
+      <div id="screen-refer" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Refer & Earn</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="hero" style="padding:24px 20px; text-align:center;">
+            <div class="hero-blob-1"></div><div class="hero-blob-2"></div>
+            <span class="refer-icon" style="margin:0 auto; position:relative;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M12 8c-1.5 0-3.5-1-3.5-3S10 2 12 4c2-2 3.5-1 3.5 1S13.5 8 12 8Z"/></svg></span>
+            <p class="hero-title" style="font-size:20px; margin-top:14px;">Give ₹150, Get ₹150</p>
+            <p class="hero-sub" style="max-width:100%; margin:6px auto 0;">Your friend gets ₹150 off their first booking, you earn ₹150 GharSeva Money.</p>
+          </div>
+
+          <div class="referral-box">
+            <span class="referral-code">JAYANT150</span>
+            <button class="copy-btn tap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy</button>
+          </div>
+          <div class="share-row">
+            <button class="share-btn2 tap"><span class="tile bg-emerald" style="width:36px;height:36px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>WhatsApp</span></button>
+            <button class="share-btn2 tap"><span class="tile bg-blue" style="width:36px;height:36px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span>SMS</span></button>
+            <button class="share-btn2 tap"><span class="tile bg-slate" style="width:36px;height:36px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5 8.6 10.5"/></svg></span><span>More</span></button>
+          </div>
+
+          <p class="label-small">HOW IT WORKS</p>
+          <div class="step-item"><span class="step-num">1</span><p class="item-sub" style="margin-top:2px;">Share your referral code with friends & family</p></div>
+          <div class="step-item"><span class="step-num">2</span><p class="item-sub" style="margin-top:2px;">They sign up and book their first service</p></div>
+          <div class="step-item"><span class="step-num">3</span><p class="item-sub" style="margin-top:2px;">You both get ₹150 GharSeva Money instantly</p></div>
+
+          <p class="label-small">YOUR REFERRALS</p>
+          <div class="referral-row"><img class="pro-avatar" src="https://i.pravatar.cc/150?img=25" /><div class="grow"><p class="item-title">Sarah Khan</p><p class="item-sub">Joined · Jul 15, 2026</p></div><span class="chip chip-green">+₹150</span></div>
+          <div class="referral-row" style="border-bottom:none;"><img class="pro-avatar" src="https://i.pravatar.cc/150?img=52" /><div class="grow"><p class="item-title">Amit Verma</p><p class="item-sub">Invited · Pending signup</p></div><span class="chip" style="background:var(--line);color:var(--muted);">Pending</span></div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= SUPPORT ================= -->
+      <div id="screen-support" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Help & Support</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="search-wrap" style="margin-top:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input class="search-input" placeholder="Search help articles…" />
+          </div>
+
+          <p class="label-small">FREQUENTLY ASKED</p>
+          <div class="card" style="overflow:hidden;">
+            <div class="faq-item open">
+              <button class="faq-q tap" data-action="toggle-faq"><span>How do I reschedule a booking?</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="faq-a"><p>Go to My Bookings, open the booking, and tap "Reschedule" — free up to 30 minutes before the scheduled time.</p></div>
+            </div>
+            <div class="faq-item">
+              <button class="faq-q tap" data-action="toggle-faq"><span>What if I'm not happy with the service?</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="faq-a"><p>We offer a price-match & satisfaction guarantee. Contact support within 24 hours and we'll make it right.</p></div>
+            </div>
+            <div class="faq-item">
+              <button class="faq-q tap" data-action="toggle-faq"><span>How do refunds work?</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="faq-a"><p>Refunds are processed to your original payment method or GharSeva Wallet within 3-5 business days.</p></div>
+            </div>
+            <div class="faq-item">
+              <button class="faq-q tap" data-action="toggle-faq"><span>Are the professionals background verified?</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div class="faq-a"><p>Yes — every pro undergoes identity, address, and background verification before joining GharSeva.</p></div>
+            </div>
+          </div>
+
+          <p class="label-small">STILL NEED HELP?</p>
+          <div class="contact-row">
+            <a href="tel:+911234567890" class="contact-btn tap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.4 2.1L8.1 9.7a16 16 0 0 0 6.2 6.2l1.2-1.2a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2Z"/></svg><span>Call Us</span></a>
+            <button class="contact-btn tap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Live Chat</span></button>
+            <a href="mailto:support@gharseva.com" class="contact-btn tap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Email</span></a>
+          </div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+      <!-- ================= ADDRESSES ================= -->
+      <div id="screen-addresses" class="screen hidden">
+        <div class="sub-header">
+          <button class="back-btn tap" data-nav="profile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <p class="sub-title">Saved Addresses</p>
+        </div>
+        <div class="grow-scroll pad" style="padding-top:16px;">
+          <div class="card addr-list-item" style="margin-bottom:12px;">
+            <span class="tile bg-orange" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 12-7.5 9 7.5"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg></span>
+            <div class="grow"><p class="label-small" style="margin:0;">HOME</p><p class="item-title" style="margin-top:2px;">201, Silver Residency, Indore, Madhya Pradesh</p></div>
+            <div class="addr-actions">
+              <button class="icon-btn-sm tap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+              <button class="icon-btn-sm tap" data-action="remove-address"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>
+            </div>
+          </div>
+          <div class="card addr-list-item">
+            <span class="tile bg-blue" style="width:40px;height:40px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></span>
+            <div class="grow"><p class="label-small" style="margin:0;">WORK</p><p class="item-title" style="margin-top:2px;">4th Floor, Vijay Nagar, Indore, Madhya Pradesh</p></div>
+            <div class="addr-actions">
+              <button class="icon-btn-sm tap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+              <button class="icon-btn-sm tap" data-action="remove-address"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>
+            </div>
+          </div>
+          <button class="add-addr-btn tap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Add New Address</button>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ================= BOTTOM NAV ================= -->
+    <div class="bottom-nav" id="bottomNav">
+      <button class="nav-btn tap" data-nav="home" data-target="home">
+        <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></svg>
+        <span class="nav-label">Home</span>
+      </button>
+      <button class="nav-btn tap" data-nav="bookings" data-target="bookings">
+        <span class="nav-icon-wrap">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 2h6v4H9zM8 11h8M8 15h5"/></svg>
+          <span class="nav-badge">1</span>
+        </span>
+        <span class="nav-label">Bookings</span>
+      </button>
+      <button class="nav-btn tap" data-nav="profile" data-target="profile">
+        <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
+        <span class="nav-label">Profile</span>
+      </button>
+    </div>
+    <div class="home-indicator-row"><div class="home-indicator"></div></div>
+  </div>
+</div>
+
+<script>
+  /* ---------- icon library ---------- */
+  var ICONS = {
+    zap: '<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
+    sparkle: '<path d="M12 3v3M19 5l-2 2M21 12h-3M19 19l-2-2M12 18v3M5 19l2-2M3 12h3M5 5l2 2"/><circle cx="12" cy="12" r="3"/>',
+    snow: '<path d="M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1M2 12h20M6 6l3 3M18 18l-3-3M18 6l-3 3M6 18l3-3"/>',
+    roller: '<rect x="4" y="3" width="8" height="6" rx="2"/><path d="M8 9v9M5 21h6M14 6h6M17 6v6M14 15h6"/>',
+    bug: '<rect x="8" y="8" width="8" height="10" rx="4"/><path d="M9 9 6 6M15 9l3-3M9 13H4M20 13h-5M9 17l-3 3M15 17l3 3M12 8V4"/>',
+    carpentry: '<path d="M4 14v-3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 14h20v3a1 1 0 0 1-1 1h-1v2h-2v-2H6v2H4v-2H3a1 1 0 0 1-1-1v-3Z"/><path d="M6 9V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/>',
+    grid: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+    switchboard: '<rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="9" cy="12" r="1.6"/>',
+    fanIco: '<circle cx="12" cy="12" r="1.6"/><path d="M12 12c0-3 2-6 5-6s3 4 0 6M12 12c0 3-2 6-5 6s-3-4 0-6M12 12c3 0 6-2 6-5s-4-3-6 0M12 12c-3 0-6 2-6 5s4 3 6 0"/>',
+    bulbIco: '<path d="M9 18h6M10 22h4M15 15.5c1.8-1.1 3-3.1 3-5.5a6 6 0 0 0-12 0c0 2.4 1.2 4.4 3 5.5V18h6v-2.5Z"/>',
+    sofaIco: '<path d="M4 14v-3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 14h20v3a1 1 0 0 1-1 1h-1v2h-2v-2H6v2H4v-2H3a1 1 0 0 1-1-1v-3Z"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>'
+  };
+  function ico(name, size, color){
+    size = size || 20; color = color || 'currentColor';
+    return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[name]||'')+'</svg>';
+  }
+
+  /* ---------- category & service data ---------- */
+  var CATEGORIES = {
+    electrical:{ name:"Electrical", sub:"Wiring, outlets & fans", icon:"zap", bg:"bg-amber",
+      services:[ {name:"Switchboard Repair",desc:"Fix faulty switches & sockets",price:249,icon:"switchboard"},
+                 {name:"Fan Installation",desc:"Install or replace ceiling fans",price:349,icon:"fanIco"},
+                 {name:"Light Fitting",desc:"LED and light fixture installation",price:199,icon:"bulbIco"} ] },
+    plumbing:{ name:"Plumbing", sub:"Taps, pipes & fittings", icon:"wrench", bg:"bg-blue",
+      services:[ {name:"Tap Repair",desc:"Fix leaking or faulty taps",price:199,icon:"wrench"},
+                 {name:"Pipe Leakage Fix",desc:"Repair leaking pipes & joints",price:299,icon:"wrench"},
+                 {name:"Bathroom Fitting",desc:"Install wash basins & fittings",price:499,icon:"wrench"} ] },
+    cleaning:{ name:"Home Cleaning", sub:"Deep clean every corner", icon:"sparkle", bg:"bg-emerald",
+      services:[ {name:"Deep Home Cleaning",desc:"Full home deep cleaning service",price:499,icon:"sparkle"},
+                 {name:"Kitchen Cleaning",desc:"Degreasing & deep kitchen clean",price:349,icon:"sparkle"},
+                 {name:"Bathroom Cleaning",desc:"Deep clean & sanitization",price:299,icon:"sparkle"} ] },
+    ac:{ name:"AC Service", sub:"Servicing, repair & install", icon:"snow", bg:"bg-cyan",
+      services:[ {name:"AC General Service",desc:"Cleaning & performance check",price:599,icon:"snow"},
+                 {name:"AC Gas Refill",desc:"Refrigerant gas top-up",price:1499,icon:"snow"},
+                 {name:"AC Installation",desc:"Split AC installation",price:899,icon:"snow"} ] },
+    painting:{ name:"Painting", sub:"Interior & exterior painting", icon:"roller", bg:"bg-purple",
+      services:[ {name:"Wall Painting",desc:"Per room interior painting",price:2499,icon:"roller"},
+                 {name:"Touch-up Painting",desc:"Quick fixes & touch-ups",price:799,icon:"roller"},
+                 {name:"Waterproofing",desc:"Wall & roof waterproofing",price:1999,icon:"roller"} ] },
+    pest:{ name:"Pest Control", sub:"Safe & effective treatment", icon:"bug", bg:"bg-lime",
+      services:[ {name:"General Pest Control",desc:"All-round pest treatment",price:499,icon:"bug"},
+                 {name:"Termite Treatment",desc:"Anti-termite treatment",price:1299,icon:"bug"},
+                 {name:"Cockroach Control",desc:"Targeted gel treatment",price:399,icon:"bug"} ] },
+    carpentry:{ name:"Carpentry", sub:"Furniture & fittings", icon:"carpentry", bg:"bg-pink",
+      services:[ {name:"Furniture Repair",desc:"Fix broken furniture",price:349,icon:"carpentry"},
+                 {name:"Door Lock Fitting",desc:"Install or replace locks",price:249,icon:"carpentry"},
+                 {name:"Curtain Rod Installation",desc:"Fit curtain rods & rails",price:199,icon:"carpentry"} ] },
+    appliance:{ name:"Appliance Repair", sub:"Fix it fast", icon:"switchboard", bg:"bg-slate",
+      services:[ {name:"Washing Machine Repair",desc:"Diagnose & repair issues",price:399,icon:"switchboard"},
+                 {name:"Refrigerator Repair",desc:"Cooling & repair service",price:449,icon:"switchboard"} ] },
+    sofa:{ name:"Sofa Cleaning", sub:"Shampoo & steam clean", icon:"sofaIco", bg:"bg-rose",
+      services:[ {name:"Sofa Shampooing",desc:"Deep shampoo clean per seat",price:599,icon:"sofaIco"} ] }
+  };
+  var HOME_CATS = ["electrical","plumbing","cleaning","ac","painting","pest","carpentry"];
+  var MAIN_SCREENS = ["home","bookings","profile"];
+
+  var currentCategory = "electrical";
+  var currentService = { name:"Switchboard Repair", price:249, icon:"switchboard" };
+
+  function catTile(key){
+    var c = CATEGORIES[key];
+    return '<button class="cat-item tap" data-action="open-category" data-cat="'+key+'">'+
+      '<span class="cat-icon '+c.bg+'">'+ico(c.icon,24)+'</span>'+
+      '<span class="cat-label">'+c.name+'</span></button>';
+  }
+  function renderHomeCategories(){
+    var html = HOME_CATS.map(catTile).join("");
+    html += '<button class="cat-item tap" data-nav="categories"><span class="cat-icon bg-slate">'+ico('grid',24)+'</span><span class="cat-label">All</span></button>';
+    document.getElementById('homeCatGrid').innerHTML = html;
+  }
+  function renderAllCategories(){
+    document.getElementById('allCatGrid').innerHTML = Object.keys(CATEGORIES).map(catTile).join("");
+  }
+
+  function openCategory(key){
+    currentCategory = key;
+    var c = CATEGORIES[key];
+    var headerIcon = document.getElementById('svcHeaderIcon');
+    headerIcon.className = 'tile ' + c.bg;
+    headerIcon.style.width = '44px'; headerIcon.style.height = '44px';
+    headerIcon.innerHTML = ico(c.icon, 20);
+    document.getElementById('svcHeaderName').textContent = c.name;
+    document.getElementById('svcHeaderSub').textContent = c.sub;
+    document.getElementById('svcList').innerHTML = c.services.map(function(s, i){
+      return '<div class="card service-item">'+
+        '<span class="tile '+c.bg+'">'+ico(s.icon,20)+'</span>'+
+        '<div class="grow"><p class="item-title">'+s.name+'</p><p class="item-sub">'+s.desc+'</p>'+
+        '<p class="item-price-big">₹'+s.price+' <span>/job</span></p></div>'+
+        '<button class="book-btn tap" data-action="open-service" data-idx="'+i+'">Book</button></div>';
+    }).join("");
+    goTo('service-list');
+  }
+
+  function openServiceDetail(idx){
+    var c = CATEGORIES[currentCategory];
+    currentService = c.services[idx];
+    document.getElementById('svdName').textContent = currentService.name;
+    document.getElementById('svdPrice').textContent = '₹' + currentService.price + ' /job';
+    var svdIcon = document.getElementById('svdIcon');
+    svdIcon.className = 'tile ' + c.bg;
+    svdIcon.style.width = '44px'; svdIcon.style.height = '44px';
+    svdIcon.innerHTML = ico(currentService.icon, 20);
+    document.getElementById('svdFooterPrice').innerHTML = '₹' + currentService.price + '<span>Total (excl. fees)</span>';
+    renderDateChips();
+    updatePaymentSummary();
+    goTo('service-detail');
+  }
+
+  function renderDateChips(){
+    var base = new Date(2026, 6, 17);
+    var dows = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    var html = '';
+    for(var i=0;i<6;i++){
+      var d = new Date(base); d.setDate(base.getDate()+i);
+      html += '<button class="date-chip tap '+(i===0?'active':'')+'" data-action="select-date">'+
+        '<span class="dow">'+(i===0?'TODAY':dows[d.getDay()])+'</span><span class="dnum">'+d.getDate()+'</span></button>';
+    }
+    document.getElementById('dateChips').innerHTML = html;
+  }
+
+  function updatePaymentSummary(){
+    var total = currentService.price + 29;
+    var svcNameEl = document.getElementById('paySvcName');
+    var svcPriceEl = document.getElementById('paySvcPrice');
+    var totalEl = document.getElementById('payTotal');
+    var payBtn = document.getElementById('payBtn');
+    if(svcNameEl) svcNameEl.textContent = currentService.name;
+    if(svcPriceEl) svcPriceEl.textContent = '₹' + currentService.price;
+    if(totalEl) totalEl.textContent = '₹' + total;
+    if(payBtn) payBtn.textContent = 'Pay ₹' + total + ' & Confirm';
+  }
+
+  function confirmPayment(){
+    document.getElementById('confServiceName').textContent = currentService.name;
+    document.getElementById('confAmount').textContent = '₹' + (currentService.price + 29);
+    goTo('confirmation');
+  }
+
+  function renderSearchResults(filter){
+    filter = (filter || '').toLowerCase();
+    var items = [];
+    Object.keys(CATEGORIES).forEach(function(k){
+      CATEGORIES[k].services.forEach(function(s){
+        items.push({ name:s.name, price:s.price, icon:s.icon, bg:CATEGORIES[k].bg, cat:k });
+      });
+    });
+    if(filter) items = items.filter(function(i){ return i.name.toLowerCase().indexOf(filter) !== -1; });
+    var html = items.map(function(i){
+      return '<button class="result-item tap" style="width:100%;text-align:left;border-bottom:1px solid var(--line);" data-action="open-category" data-cat="'+i.cat+'">'+
+        '<span class="tile '+i.bg+'" style="width:38px;height:38px;">'+ico(i.icon,17)+'</span>'+
+        '<div class="grow"><p class="item-title">'+i.name+'</p><p class="item-sub">Starts at ₹'+i.price+'</p></div>'+
+        ico('chevronRight',16,'#cbd5e1')+'</button>';
+    }).join('');
+    document.getElementById('searchResults').innerHTML = html || '<p style="padding:20px;color:var(--faint);font-size:13px;text-align:center;">No results found</p>';
+  }
+
+  /* ---------- navigation ---------- */
+  function goTo(id){
+    document.querySelectorAll('.screen').forEach(function(s){ s.classList.add('hidden'); });
+    var target = document.getElementById('screen-' + id);
+    if(target){ target.classList.remove('hidden'); }
+    document.querySelectorAll('.nav-btn').forEach(function(b){
+      b.classList.toggle('active', b.dataset.target === id);
+    });
+    var bn = document.getElementById('bottomNav');
+    bn.classList.toggle('hidden', MAIN_SCREENS.indexOf(id) === -1);
+    var scrollers = target ? target.querySelectorAll('.grow-scroll') : [];
+    scrollers.forEach(function(sc){ sc.scrollTop = 0; });
+    if(target) target.scrollTop = 0;
+    if(id === 'search'){ renderSearchResults(''); }
+  }
+
+  /* ---------- event delegation ---------- */
+  document.addEventListener('click', function(e){
+    var navBtn = e.target.closest('[data-nav]');
+    if(navBtn){ goTo(navBtn.dataset.nav); }
+
+    var actionBtn = e.target.closest('[data-action]');
+    if(actionBtn){
+      var action = actionBtn.dataset.action;
+
+      if(action === 'open-category'){ openCategory(actionBtn.dataset.cat); }
+      else if(action === 'open-service'){ openServiceDetail(parseInt(actionBtn.dataset.idx,10)); }
+      else if(action === 'select-date'){
+        document.querySelectorAll('.date-chip').forEach(function(el){ el.classList.remove('active'); });
+        actionBtn.classList.add('active');
+      }
+      else if(action === 'select-time'){
+        document.querySelectorAll('.time-chip').forEach(function(el){ el.classList.remove('active'); });
+        actionBtn.classList.add('active');
+      }
+      else if(action === 'select-radio'){
+        var group = actionBtn.dataset.group;
+        document.querySelectorAll('.radio-card[data-group="'+group+'"]').forEach(function(el){ el.classList.remove('selected'); });
+        actionBtn.classList.add('selected');
+        if(group === 'payment'){ updatePaymentSummary(); }
+      }
+      else if(action === 'toggle-tag'){ actionBtn.classList.toggle('selected'); }
+      else if(action === 'toggle-faq'){ actionBtn.closest('.faq-item').classList.toggle('open'); }
+      else if(action === 'remove-address'){ actionBtn.closest('.addr-list-item').style.display = 'none'; }
+      else if(action === 'confirm-payment'){ confirmPayment(); }
+      else if(action === 'submit-review'){
+        document.getElementById('reviewForm').classList.add('hidden');
+        document.getElementById('reviewThanks').classList.remove('hidden');
+      }
+      else if(action === 'rate-star'){
+        var idx = parseInt(actionBtn.dataset.idx,10);
+        document.querySelectorAll('.star-btn').forEach(function(el,i){
+          var svg = el.querySelector('svg');
+          if(i <= idx){ svg.setAttribute('fill','#f59e0b'); svg.setAttribute('stroke','#f59e0b'); }
+          else { svg.setAttribute('fill','none'); svg.setAttribute('stroke','#cbd5e1'); }
+        });
+      }
+    }
+
+    var tabBtn = e.target.closest('[data-tab]');
+    if(tabBtn){
+      var tab = tabBtn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.toggle('active', b === tabBtn); });
+      document.getElementById('bookings-upcoming').classList.toggle('hidden', tab !== 'upcoming');
+      document.getElementById('bookings-past').classList.toggle('hidden', tab !== 'past');
+    }
+  });
+
+  var searchInput = document.getElementById('searchInput');
+  if(searchInput){ searchInput.addEventListener('input', function(e){ renderSearchResults(e.target.value); }); }
+
+  /* ---------- init ---------- */
+  renderHomeCategories();
+  renderAllCategories();
+  openCategory('electrical');
+  renderSearchResults('');
+  goTo('home');
+</script>
+</body>
+</html>

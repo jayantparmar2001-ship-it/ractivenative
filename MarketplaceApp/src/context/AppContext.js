@@ -112,10 +112,22 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     const init = async () => {
-      const loadedCats = await fetchCategories();
-      await loadStoredUser(loadedCats);
-      await loadWalletBalance();
-      await fetchOffers();
+      console.log("AppContext: init() started");
+      try {
+        const loadedCats = await fetchCategories();
+        console.log("AppContext: fetched categories", loadedCats?.length);
+        await loadStoredUser(loadedCats);
+        console.log("AppContext: loaded stored user");
+        await loadWalletBalance();
+        console.log("AppContext: loaded wallet balance");
+        await fetchOffers();
+        console.log("AppContext: fetched offers");
+      } catch (e) {
+        console.error("AppContext: error in init()", e);
+      } finally {
+        console.log("AppContext: setting isAuthLoading to false");
+        setIsAuthLoading(false);
+      }
     };
     init();
   }, []);

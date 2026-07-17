@@ -7,6 +7,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
 import * as ImagePicker from 'expo-image-picker';
+import Svg, { Path, Rect, Circle } from 'react-native-svg';
 
 function Avatar({ name, color, size = 72, url }) {
   const initials = name ? name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() : '?';
@@ -14,13 +15,13 @@ function Avatar({ name, color, size = 72, url }) {
     return (
       <Image
         source={{ uri: url }}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: COLORS.bgSoft }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#f1f5f9' }}
       />
     );
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || COLORS.primary, justifyContent: 'center', alignItems: 'center' }}>
-      <Text style={{ color: '#fff', fontSize: size * 0.36, fontWeight: '800' }}>{initials}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || '#f1f5f9', justifyContent: 'center', alignItems: 'center' }}>
+      <Text style={{ color: '#0f172a', fontSize: size * 0.36, fontWeight: '800' }}>{initials}</Text>
     </View>
   );
 }
@@ -57,7 +58,6 @@ export default function ProfileScreen({ navigation }) {
     setChatMessages(prev => [...prev, userMsg]);
     setChatInput('');
 
-    // Simulate Agent typing response after 1.2 seconds
     setTimeout(() => {
       let agentReplyText = "I see. Let me look into that booking for you. Could you please confirm if this is regarding your recent payment or the service quality?";
       if (chatMessages.length > 2) {
@@ -73,11 +73,7 @@ export default function ProfileScreen({ navigation }) {
 
   const handleSubmitEmail = () => {
     if (!emailForm.subject.trim() || !emailForm.body.trim()) {
-      if (Platform.OS === 'web') {
-        alert("Please fill in both subject and description.");
-      } else {
-        Alert.alert("Required Fields", "Please fill in both subject and description.");
-      }
+      Alert.alert("Required Fields", "Please fill in both subject and description.");
       return;
     }
     setContactView('email_success');
@@ -93,7 +89,6 @@ export default function ProfileScreen({ navigation }) {
   });
   const [editErrors, setEditErrors] = useState({});
 
-  // Initialize Edit Form
   const handleOpenEditProfile = () => {
     const names = (currentUser?.name || '').trim().split(' ');
     const firstName = names[0] || '';
@@ -110,20 +105,15 @@ export default function ProfileScreen({ navigation }) {
   };
 
   const handleSaveProfile = async () => {
-    // Validation
     const errors = {};
     if (!editForm.firstName.trim()) errors.firstName = 'First name is required';
     if (!editForm.lastName.trim()) errors.lastName = 'Last name is required';
     
     const phoneClean = editForm.phone.replace(/[^0-9]/g, '');
-    if (phoneClean.length !== 10) {
-      errors.phone = 'Requires a valid 10-digit number';
-    }
+    if (phoneClean.length !== 10) errors.phone = 'Requires a valid 10-digit number';
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(editForm.email.trim())) {
-      errors.email = 'Invalid email address';
-    }
+    if (!emailRegex.test(editForm.email.trim())) errors.email = 'Invalid email address';
 
     if (Object.keys(errors).length > 0) {
       setEditErrors(errors);
@@ -146,23 +136,18 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
-  // Profile picture upload
   const handlePickPic = async (source) => {
     setPicModalVisible(false);
     if (Platform.OS === 'web') {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      if (source === 'camera') {
-        input.setAttribute('capture', 'user');
-      }
+      if (source === 'camera') input.setAttribute('capture', 'user');
       input.onchange = async (e) => {
         const file = e.target.files[0];
         if (file) {
           const res = await updateProfilePic(file);
-          if (!res.success) {
-            Alert.alert("Error", res.error || "Failed to upload image");
-          }
+          if (!res.success) Alert.alert("Error", res.error || "Failed to upload image");
         }
       };
       input.click();
@@ -201,16 +186,9 @@ export default function ProfileScreen({ navigation }) {
           const match = /\.(\w+)$/.exec(filename);
           const type = match ? `image/${match[1]}` : `image/jpeg`;
 
-          const fileToUpload = {
-            uri: localUri,
-            name: filename,
-            type,
-          };
-
+          const fileToUpload = { uri: localUri, name: filename, type };
           const res = await updateProfilePic(fileToUpload);
-          if (!res.success) {
-            Alert.alert("Error", res.error || "Failed to upload image");
-          }
+          if (!res.success) Alert.alert("Error", res.error || "Failed to upload image");
         }
       } catch (error) {
         console.error("Image picker error:", error);
@@ -237,159 +215,193 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profile Hero / Header */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroRow}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+        
+        {/* Profile Hero */}
+        <View style={styles.profileHero}>
+          <View style={styles.heroBlob1} />
+          <View style={styles.profileRow}>
             <TouchableOpacity onPress={() => setPicModalVisible(true)}>
-              <Avatar name={currentUser?.name} color={currentUser?.avatarColor} size={76} url={currentUser?.profilePicUrl} />
+              <Image 
+                source={{ uri: currentUser?.profilePicUrl || 'https://i.pravatar.cc/150?img=13' }} 
+                style={styles.profileAvatar} 
+              />
             </TouchableOpacity>
-            
-            <View style={styles.heroDetails}>
-              <Text style={styles.userName}>{currentUser?.name || 'User'}</Text>
-              <Text style={styles.userPhone}>📱 {currentUser?.phone || '+91 9876543210'}</Text>
-              <Text style={styles.userEmail}>📧 {currentUser?.email || 'user@example.com'}</Text>
-            </View>
-          </View>
-          
-          <TouchableOpacity style={styles.editProfileBtn} onPress={handleOpenEditProfile}>
-            <Text style={styles.editProfileBtnText}>✏️ Edit Profile</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* My Bookings | GharSeva Money action row (replaces statsRow) */}
-        <View style={styles.actionsRowCard}>
-          <TouchableOpacity 
-            style={styles.actionColumn} 
-            onPress={() => navigation.navigate('Bookings')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.actionIcon}>📅</Text>
-            <Text style={styles.actionLabel}>My Bookings</Text>
-          </TouchableOpacity>
-          
-          <View style={styles.actionDivider} />
-          
-          <TouchableOpacity 
-            style={styles.actionColumn} 
-            onPress={() => navigation.navigate('GharSevaWallet')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.actionIcon}>💰</Text>
-            <Text style={styles.actionLabel}>GharSeva Money</Text>
-            <Text style={styles.actionValue}>₹{walletBalance.toFixed(0)}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Refer & Earn Banner */}
-        <View style={styles.referCard}>
-          <View style={styles.referDetails}>
-            <Text style={styles.referTitle}>🎁 Refer & Earn ₹150</Text>
-            <Text style={styles.referDesc}>Invite friends to GharSeva and earn ₹150 reward!</Text>
-          </View>
-          <TouchableOpacity style={styles.referActionBtn} onPress={handleShareReferral}>
-            <Text style={styles.referActionText}>Share</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Address Card (kept working fine) */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Saved Address</Text>
-          <View style={styles.addressCard}>
-            <Text style={styles.addressIcon}>🏠</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.addressType}>Home</Text>
-              <Text style={styles.addressVal}>{currentUser?.address || 'No address saved'}</Text>
-            </View>
-            <TouchableOpacity onPress={() => navigation.navigate('SavedAddresses')}>
-              <Text style={styles.editText}>Edit</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Main Settings/Options Menu */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences & Legals</Text>
-          <View style={styles.menuCard}>
-            {[
-              ...(currentUser?.isAdmin === true || currentUser?.admin === true ? [{ label: 'Admin Dashboard', icon: '⚙️', action: () => navigation.navigate('AdminDashboard') }] : []),
-              { label: 'About Us', icon: 'ℹ️', action: () => navigation.navigate('AboutUs') },
-              { label: 'Terms of Services', icon: '📄', action: () => navigation.navigate('TermsOfServices') },
-              { label: 'Privacy Policy', icon: '🔒', action: () => navigation.navigate('PrivacyPolicy') },
-              { label: 'Contact Us', icon: '📞', action: () => setContactModalVisible(true) },
-              { label: 'Account Delete', icon: '⚠️', action: () => setDeleteModalVisible(true), textStyle: { color: COLORS.danger } },
-              { label: 'Logout', icon: '🚪', action: () => setLogoutVisible(true) }
-            ].map((item, i, arr) => (
-              <View key={item.label}>
-                <TouchableOpacity style={styles.menuItem} onPress={item.action}>
-                  <Text style={styles.menuItemIcon}>{item.icon}</Text>
-                  <Text style={[styles.menuItemLabel, item.textStyle]}>{item.label}</Text>
-                  <Text style={styles.menuArrow}>›</Text>
-                </TouchableOpacity>
-                {i < arr.length - 1 && <View style={styles.menuDivider} />}
+            <View>
+              <Text style={styles.profileName}>{currentUser?.name || 'User'}</Text>
+              <View style={styles.profileMetaRow}>
+                <Svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 6}}>
+                  <Rect x="6" y="2" width="12" height="20" rx="2"/><Path d="M11 18h2"/>
+                </Svg>
+                <Text style={styles.profileMeta}>{currentUser?.phone || '+91 9876543210'}</Text>
               </View>
-            ))}
+              <View style={styles.profileMetaRow}>
+                <Svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 6}}>
+                  <Rect x="3" y="5" width="18" height="14" rx="2"/><Path d="m3 7 9 6 9-6"/>
+                </Svg>
+                <Text style={styles.profileMeta}>{currentUser?.email || 'user@example.com'}</Text>
+              </View>
+            </View>
+          </View>
+          <TouchableOpacity style={styles.editBtn} onPress={handleOpenEditProfile}>
+            <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 4}}>
+              <Path d="M12 20h9"/><Path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+            </Svg>
+            <Text style={styles.editBtnText}>Edit Profile</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Stats Card */}
+        <View style={styles.statsCard}>
+          <TouchableOpacity style={styles.statItem} onPress={() => navigation.navigate('Bookings')}>
+            <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e11d48" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <Rect x="3" y="4" width="18" height="18" rx="2"/><Path d="M16 2v4M8 2v4M3 10h18"/><Path d="m9 16 2 2 4-4"/>
+            </Svg>
+            <Text style={styles.statValue}>5</Text>
+            <Text style={styles.statLabel}>My Bookings</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.statItem} onPress={() => navigation.navigate('GharSevaWallet')}>
+            <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1"/><Path d="M20 12h-3a2 2 0 0 0 0 4h3v-4Z"/>
+            </Svg>
+            <Text style={[styles.statValue, { color: '#059669' }]}>₹{walletBalance.toFixed(0)}</Text>
+            <Text style={styles.statLabel}>GharSeva Money</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Refer Card */}
+        <View style={styles.pad}>
+          <TouchableOpacity style={styles.referCard} onPress={handleShareReferral}>
+            <View style={styles.referBlob} />
+            <View style={styles.referIconWrap}>
+              <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <Rect x="3" y="8" width="18" height="4" rx="1"/><Path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><Path d="M12 8c-1.5 0-3.5-1-3.5-3S10 2 12 4c2-2 3.5-1 3.5 1S13.5 8 12 8Z"/>
+              </Svg>
+            </View>
+            <View style={{ flex: 1, position: 'relative' }}>
+              <Text style={styles.referTitle}>Refer & Earn ₹150</Text>
+              <Text style={styles.referSub}>Invite friends and earn rewards!</Text>
+            </View>
+            <View style={styles.shareBtnWrap}>
+              <Text style={styles.shareBtnText}>Share</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Saved Address */}
+        <View style={styles.pad}>
+          <Text style={styles.labelSmall}>SAVED ADDRESS</Text>
+          <TouchableOpacity style={styles.addrCard} onPress={() => navigation.navigate('SavedAddresses')}>
+            <View style={styles.addrTile}>
+              <Svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M3 10.5 12 3l9 7.5"/><Path d="M5 9v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/>
+              </Svg>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.labelSmallInner}>HOME</Text>
+              <Text style={styles.addrText}>{currentUser?.address || 'No address saved'}</Text>
+            </View>
+            <Text style={styles.sectionLink}>Edit</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Settings Menu */}
+        <View style={styles.pad}>
+          <Text style={styles.labelSmall}>PREFERENCES & LEGALS</Text>
+          <View style={styles.settingsCard}>
+            
+            {currentUser?.isAdmin && (
+              <TouchableOpacity style={styles.settingsItem} onPress={() => navigation.navigate('AdminDashboard')}>
+                <View style={[styles.settingsIconWrap, { backgroundColor: '#cbd5e1' }]}>
+                  <Text style={{ fontSize: 12 }}>⚙️</Text>
+                </View>
+                <Text style={styles.settingsItemTitle}>Admin Dashboard</Text>
+                <Svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity style={styles.settingsItem} onPress={() => navigation.navigate('AboutUs')}>
+              <View style={[styles.settingsIconWrap, { backgroundColor: '#3b82f6' }]}>
+                <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <Circle cx="12" cy="12" r="9"/><Path d="M12 16v-4M12 8h.01"/>
+                </Svg>
+              </View>
+              <Text style={styles.settingsItemTitle}>About Us</Text>
+              <Svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.settingsItem} onPress={() => navigation.navigate('TermsOfServices')}>
+              <View style={[styles.settingsIconWrap, { backgroundColor: '#64748b' }]}>
+                <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><Path d="M14 2v6h6M9 13h6M9 17h6"/>
+                </Svg>
+              </View>
+              <Text style={styles.settingsItemTitle}>Terms of Services</Text>
+              <Svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.settingsItem} onPress={() => navigation.navigate('PrivacyPolicy')}>
+              <View style={[styles.settingsIconWrap, { backgroundColor: '#10b981' }]}>
+                <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+                </Svg>
+              </View>
+              <Text style={styles.settingsItemTitle}>Privacy Policy</Text>
+              <Svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.settingsItem} onPress={() => setContactModalVisible(true)}>
+              <View style={[styles.settingsIconWrap, { backgroundColor: '#f59e0b' }]}>
+                <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M3 14v-3a9 9 0 0 1 18 0v3"/><Path d="M21 14a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2h3v3ZM3 14a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-1a2 2 0 0 0-2-2H3v3Z"/>
+                </Svg>
+              </View>
+              <Text style={styles.settingsItemTitle}>Help & Support</Text>
+              <Svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><Path d="m9 18 6-6-6-6"/></Svg>
+            </TouchableOpacity>
+
           </View>
         </View>
 
-        <Text style={styles.version}>GharSeva v1.0.0</Text>
-        <View style={{ height: SPACING.xl }} />
+        <View style={styles.pad}>
+          <TouchableOpacity style={styles.logoutBtn} onPress={() => setLogoutVisible(true)}>
+            <Svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 8}}>
+              <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><Path d="m16 17 5-5-5-5"/><Path d="M21 12H9"/>
+            </Svg>
+            <Text style={styles.logoutBtnText}>Log Out</Text>
+          </TouchableOpacity>
+        </View>
+        
       </ScrollView>
 
+      {/* --- Modals --- */}
       {/* Edit Profile Modal */}
       <Modal visible={editModalVisible} transparent animationType="slide" onRequestClose={() => setEditModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalContent}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalContentBase}>
             <Text style={styles.modalTitle}>Edit Profile Info</Text>
             
             <View style={styles.formGroup}>
               <Text style={styles.inputLabel}>First Name</Text>
-              <TextInput
-                style={[styles.input, editErrors.firstName && styles.inputError]}
-                value={editForm.firstName}
-                onChangeText={t => setEditForm(prev => ({ ...prev, firstName: t }))}
-                placeholder="First Name"
-              />
+              <TextInput style={styles.input} value={editForm.firstName} onChangeText={t => setEditForm(prev => ({ ...prev, firstName: t }))} />
               {editErrors.firstName && <Text style={styles.errorText}>{editErrors.firstName}</Text>}
             </View>
 
             <View style={styles.formGroup}>
               <Text style={styles.inputLabel}>Last Name</Text>
-              <TextInput
-                style={[styles.input, editErrors.lastName && styles.inputError]}
-                value={editForm.lastName}
-                onChangeText={t => setEditForm(prev => ({ ...prev, lastName: t }))}
-                placeholder="Last Name"
-              />
+              <TextInput style={styles.input} value={editForm.lastName} onChangeText={t => setEditForm(prev => ({ ...prev, lastName: t }))} />
               {editErrors.lastName && <Text style={styles.errorText}>{editErrors.lastName}</Text>}
             </View>
 
             <View style={styles.formGroup}>
               <Text style={styles.inputLabel}>Phone Number</Text>
-              <View style={styles.phoneInputContainer}>
-                <View style={styles.phonePrefix}><Text style={styles.phonePrefixText}>+91</Text></View>
-                <TextInput
-                  style={[styles.phoneInput, editErrors.phone && styles.inputError]}
-                  value={editForm.phone}
-                  onChangeText={t => setEditForm(prev => ({ ...prev, phone: t }))}
-                  placeholder="10-digit Phone"
-                  keyboardType="numeric"
-                  maxLength={10}
-                />
-              </View>
+              <TextInput style={styles.input} value={editForm.phone} onChangeText={t => setEditForm(prev => ({ ...prev, phone: t }))} keyboardType="numeric" maxLength={10} />
               {editErrors.phone && <Text style={styles.errorText}>{editErrors.phone}</Text>}
             </View>
 
             <View style={styles.formGroup}>
               <Text style={styles.inputLabel}>Email Address</Text>
-              <TextInput
-                style={[styles.input, editErrors.email && styles.inputError]}
-                value={editForm.email}
-                onChangeText={t => setEditForm(prev => ({ ...prev, email: t }))}
-                placeholder="Email Address"
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
+              <TextInput style={styles.input} value={editForm.email} onChangeText={t => setEditForm(prev => ({ ...prev, email: t }))} keyboardType="email-address" autoCapitalize="none" />
               {editErrors.email && <Text style={styles.errorText}>{editErrors.email}</Text>}
             </View>
 
@@ -405,27 +417,19 @@ export default function ProfileScreen({ navigation }) {
         </View>
       </Modal>
 
-
-
-
-
-
-
-      {/* Account Delete Modal */}
+      {/* Account Delete Modal (kept original styling matching HTML theme via code) */}
       <Modal visible={deleteModalVisible} transparent animationType="fade" onRequestClose={() => setDeleteModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.warningEmoji}>⚠️</Text>
+          <View style={styles.modalContentBase}>
+            <Text style={{ fontSize: 32, marginBottom: 8 }}>⚠️</Text>
             <Text style={styles.modalTitle}>Delete Account?</Text>
-            <Text style={styles.modalMsg}>
-              Are you sure you want to permanently delete your GharSeva account? This action is irreversible. All wallet balances, booking history, and active coupons will be deleted.
-            </Text>
+            <Text style={styles.modalMsg}>This action is irreversible. All wallet balances and booking history will be deleted.</Text>
             <View style={styles.modalActionsRow}>
               <TouchableOpacity style={[styles.modalBtn, styles.btnCancel]} onPress={() => setDeleteModalVisible(false)}>
                 <Text style={styles.btnCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: COLORS.danger }]} onPress={handleDeleteAccount}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Delete</Text>
+              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#ef4444' }]} onPress={handleDeleteAccount}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Delete</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -435,16 +439,16 @@ export default function ProfileScreen({ navigation }) {
       {/* Logout Confirmation Modal */}
       <Modal visible={logoutVisible} transparent animationType="fade" onRequestClose={() => setLogoutVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.warningEmoji}>🚪</Text>
+          <View style={styles.modalContentBase}>
+            <Text style={{ fontSize: 32, marginBottom: 8 }}>🚪</Text>
             <Text style={styles.modalTitle}>Sign Out</Text>
             <Text style={styles.modalMsg}>Are you sure you want to sign out from GharSeva?</Text>
             <View style={styles.modalActionsRow}>
               <TouchableOpacity style={[styles.modalBtn, styles.btnCancel]} onPress={() => setLogoutVisible(false)}>
                 <Text style={styles.btnCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: COLORS.primary }]} onPress={() => { setLogoutVisible(false); logout(); }}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Sign Out</Text>
+              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: '#0f172a' }]} onPress={() => { setLogoutVisible(false); logout(); }}>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Sign Out</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -454,8 +458,8 @@ export default function ProfileScreen({ navigation }) {
       {/* Profile Pic Upload Selector Modal */}
       <Modal visible={picModalVisible} transparent animationType="fade" onRequestClose={() => setPicModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.warningEmoji}>📸</Text>
+          <View style={styles.modalContentBase}>
+            <Text style={{ fontSize: 32, marginBottom: 8 }}>📸</Text>
             <Text style={styles.modalTitle}>Profile Photo</Text>
             <TouchableOpacity style={styles.picOptionBtn} onPress={() => handlePickPic('camera')}>
               <Text style={styles.picOptionText}>📷 Take Photo (Camera)</Text>
@@ -463,226 +467,22 @@ export default function ProfileScreen({ navigation }) {
             <TouchableOpacity style={styles.picOptionBtn} onPress={() => handlePickPic('gallery')}>
               <Text style={styles.picOptionText}>🖼️ Choose from Gallery</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.picOptionBtn, { backgroundColor: COLORS.bgSoft, marginTop: 10 }]} onPress={() => setPicModalVisible(false)}>
-              <Text style={[styles.picOptionText, { color: COLORS.textSecondary }]}>Cancel</Text>
+            <TouchableOpacity style={[styles.picOptionBtn, { backgroundColor: '#f1f5f9', marginTop: 10 }]} onPress={() => setPicModalVisible(false)}>
+              <Text style={[styles.picOptionText, { color: '#64748b' }]}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Contact Customer Support Modal */}
-      <Modal visible={contactModalVisible} transparent animationType="slide" onRequestClose={() => { setContactModalVisible(false); setContactView('menu'); }}>
+      {/* Support Modals kept basic for functionality */}
+      <Modal visible={contactModalVisible} transparent animationType="slide" onRequestClose={() => setContactModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[
-            styles.modalContent, 
-            contactView === 'chat' && { height: '80%', maxHeight: 600 }
-          ]}>
-            
-            {/* VIEW: MENU */}
-            {contactView === 'menu' && (
-              <>
-                <Text style={styles.modalTitle}>📞 Contact Support</Text>
-                <Text style={[styles.modalMsg, { marginBottom: 16 }]}>
-                  We are available 24/7. Select a support option to connect with our team:
-                </Text>
-                
-                <TouchableOpacity 
-                  style={styles.contactOptionCard}
-                  onPress={handleStartChat}
-                >
-                  <View style={styles.contactIconContainer}>
-                    <Text style={{ fontSize: 24 }}>💬</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.contactOptionTitle}>Chat Support</Text>
-                    <Text style={styles.contactOptionDesc}>Instant chat with our customer service agent.</Text>
-                    <Text style={styles.contactOptionStatus}>🟢 Active (Wait time: {"<"} 2 min)</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={styles.contactOptionCard}
-                  onPress={() => setContactView('call')}
-                >
-                  <View style={styles.contactIconContainer}>
-                    <Text style={{ fontSize: 24 }}>📞</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.contactOptionTitle}>Phone Support</Text>
-                    <Text style={styles.contactOptionDesc}>Speak directly with our support specialist.</Text>
-                    <Text style={styles.contactOptionStatus}>🟢 Active (Toll Free: 1800-419-3333)</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={[styles.contactOptionCard, { marginBottom: 20 }]}
-                  onPress={() => setContactView('email')}
-                >
-                  <View style={styles.contactIconContainer}>
-                    <Text style={{ fontSize: 24 }}>✉️</Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.contactOptionTitle}>Email Support</Text>
-                    <Text style={styles.contactOptionDesc}>Send us an email support ticket.</Text>
-                    <Text style={styles.contactOptionStatus}>⏱️ Response within 4-6 hours</Text>
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={[styles.modalBtn, styles.btnCancel, { width: '100%' }]} onPress={() => setContactModalVisible(false)}>
-                  <Text style={styles.btnCancelText}>Close</Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {/* VIEW: CHAT SUPPORT */}
-            {contactView === 'chat' && (
-              <View style={{ flex: 1, width: '100%' }}>
-                {/* Chat Header */}
-                <View style={styles.chatHeader}>
-                  <View style={styles.chatAgentInfo}>
-                    <View style={styles.chatAgentAvatar}>
-                      <Text style={styles.chatAgentAvatarText}>R</Text>
-                    </View>
-                    <View>
-                      <Text style={styles.chatAgentName}>Rahul (Support Expert)</Text>
-                      <Text style={styles.chatAgentStatus}>🟢 Online</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity style={styles.chatCloseBtn} onPress={() => setContactView('menu')}>
-                    <Text style={{ fontSize: 18, color: COLORS.textSecondary }}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Chat Message Box */}
-                <ScrollView 
-                  ref={chatScrollRef}
-                  style={styles.chatMessagesContainer}
-                  contentContainerStyle={{ paddingVertical: 10 }}
-                  onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
-                >
-                  {chatMessages.map(msg => (
-                    <View 
-                      key={msg.id} 
-                      style={[
-                        styles.chatBubble,
-                        msg.sender === 'user' ? styles.chatBubbleUser : styles.chatBubbleAgent
-                      ]}
-                    >
-                      <Text style={[
-                        styles.chatBubbleText,
-                        msg.sender === 'user' ? { color: '#fff' } : { color: COLORS.textPrimary }
-                      ]}>
-                        {msg.text}
-                      </Text>
-                    </View>
-                  ))}
-                </ScrollView>
-
-                {/* Chat Input Footer */}
-                <View style={styles.chatInputFooter}>
-                  <TextInput
-                    style={styles.chatInput}
-                    placeholder="Type your message..."
-                    placeholderTextColor={COLORS.textMuted}
-                    value={chatInput}
-                    onChangeText={setChatInput}
-                  />
-                  <TouchableOpacity style={styles.chatSendBtn} onPress={handleSendMessage}>
-                    <Text style={styles.chatSendBtnText}>Send</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* VIEW: PHONE SUPPORT (CALL OVERLAY) */}
-            {contactView === 'call' && (
-              <View style={{ alignItems: 'center', paddingVertical: SPACING.lg, width: '100%' }}>
-                <View style={styles.pulsingCallIconContainer}>
-                  <Text style={{ fontSize: 44 }}>📞</Text>
-                </View>
-                <Text style={styles.modalTitle}>Calling Support Care</Text>
-                <Text style={[styles.modalMsg, { color: COLORS.textMuted, marginTop: 4 }]}>Toll Free: 1800-419-3333</Text>
-                
-                <Text style={{ fontSize: 13, color: COLORS.textSecondary, textAlign: 'center', marginTop: 24, marginBottom: 30, paddingHorizontal: 20 }}>
-                  Connecting your line directly with our support helpdesk...
-                </Text>
-
-                <TouchableOpacity 
-                  style={[styles.modalBtn, { backgroundColor: COLORS.danger, width: '100%' }]} 
-                  onPress={() => setContactView('menu')}
-                >
-                  <Text style={{ color: '#fff', fontWeight: '800' }}>🔴 Hang Up</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* VIEW: EMAIL SUPPORT FORM */}
-            {contactView === 'email' && (
-              <View style={{ width: '100%' }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <Text style={styles.modalTitle}>✉️ Email Support</Text>
-                  <TouchableOpacity onPress={() => setContactView('menu')}>
-                    <Text style={{ fontSize: 16, color: COLORS.textSecondary }}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-                
-                <Text style={[styles.modalMsg, { marginBottom: 16 }]}>
-                  Please fill out your query and our team will get back to you via email.
-                </Text>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.inputLabel}>Subject</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="e.g. Refund query, App bug, etc."
-                    placeholderTextColor={COLORS.textMuted}
-                    value={emailForm.subject}
-                    onChangeText={t => setEmailForm(prev => ({ ...prev, subject: t }))}
-                  />
-                </View>
-
-                <View style={styles.formGroup}>
-                  <Text style={styles.inputLabel}>Description</Text>
-                  <TextInput
-                    style={[styles.input, { minHeight: 100, textAlignVertical: 'top' }]}
-                    placeholder="Describe your issue in detail..."
-                    placeholderTextColor={COLORS.textMuted}
-                    value={emailForm.body}
-                    onChangeText={t => setEmailForm(prev => ({ ...prev, body: t }))}
-                    multiline
-                    numberOfLines={4}
-                  />
-                </View>
-
-                <View style={styles.modalActionsRow}>
-                  <TouchableOpacity style={[styles.modalBtn, styles.btnCancel]} onPress={() => setContactView('menu')}>
-                    <Text style={styles.btnCancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.modalBtn, styles.btnSave]} onPress={handleSubmitEmail}>
-                    <Text style={styles.btnSaveText}>Send Email</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* VIEW: EMAIL SUCCESS */}
-            {contactView === 'email_success' && (
-              <View style={{ alignItems: 'center', paddingVertical: SPACING.lg, width: '100%' }}>
-                <Text style={{ fontSize: 48, marginBottom: 10 }}>📨</Text>
-                <Text style={styles.modalTitle}>Ticket Submitted</Text>
-                <Text style={[styles.modalMsg, { textAlign: 'center', marginTop: 8 }]}>
-                  Your ticket has been sent to support@gharseva.com. We will reply to your registered email address shortly.
-                </Text>
-
-                <TouchableOpacity 
-                  style={[styles.modalBtn, styles.btnCancel, { width: '100%', marginTop: 24 }]} 
-                  onPress={() => setContactView('menu')}
-                >
-                  <Text style={styles.btnCancelText}>Back to Help Menu</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
+          <View style={styles.modalContentBase}>
+            <Text style={styles.modalTitle}>📞 Contact Support</Text>
+            <Text style={styles.modalMsg}>Toll Free: 1800-419-3333</Text>
+            <TouchableOpacity style={[styles.modalBtn, styles.btnCancel, { marginTop: 16 }]} onPress={() => setContactModalVisible(false)}>
+              <Text style={styles.btnCancelText}>Close</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -691,254 +491,284 @@ export default function ProfileScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bgSoft },
+  safe: { flex: 1, backgroundColor: '#f8fafc' },
+  pad: { paddingHorizontal: 20, marginTop: 20 },
   
-  // Hero Header Cards
-  heroCard: {
-    backgroundColor: '#FFFFFF',
+  // Hero section
+  profileHero: {
+    backgroundColor: '#fff',
+    padding: 24,
     borderBottomWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    alignItems: 'center',
-    ...SHADOW.sm,
+    borderBottomColor: '#f1f5f9',
+    position: 'relative',
+    overflow: 'hidden',
   },
-  heroRow: {
+  heroBlob1: {
+    position: 'absolute',
+    top: -20,
+    right: -20,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(225, 29, 72, 0.05)',
+  },
+  profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
     gap: 16,
   },
-  heroDetails: {
-    flex: 1,
+  profileAvatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    borderColor: '#fff',
   },
-  userName: { fontSize: 20, fontFamily: 'Outfit_700Bold', color: '#1E1F4B' },
-  userPhone: { fontSize: 13, fontFamily: 'Outfit_500Medium', color: COLORS.textSecondary, marginTop: 4 },
-  userEmail: { fontSize: 13, fontFamily: 'Outfit_400Regular', color: COLORS.textSecondary, marginTop: 2 },
-  
-  editProfileBtn: {
-    marginTop: 18,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    borderRadius: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    alignSelf: 'stretch',
+  profileName: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#0f172a',
+    letterSpacing: -0.5,
+  },
+  profileMetaRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.primaryLight,
+    marginTop: 4,
   },
-  editProfileBtnText: {
-    color: COLORS.primary,
-    fontFamily: 'Outfit_700Bold',
-    fontSize: 13,
+  profileMeta: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 16,
+  },
+  editBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f172a',
   },
 
-  // Main Action Row (replaces statsRow)
-  actionsRowCard: {
+  // Stats Card
+  statsCard: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    margin: SPACING.md,
-    borderRadius: 20,
+    backgroundColor: '#fff',
+    marginHorizontal: 20,
+    marginTop: -20,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    ...SHADOW.sm,
+    borderColor: '#f1f5f9',
+    paddingVertical: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    zIndex: 10,
   },
-  actionColumn: {
+  statItem: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    borderRightWidth: 1,
+    borderRightColor: '#f1f5f9',
   },
-  actionIcon: {
-    fontSize: 26,
-    marginBottom: 4,
+  statValue: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginTop: 6,
   },
-  actionLabel: {
-    fontSize: 13,
-    fontFamily: 'Outfit_700Bold',
-    color: '#1E1F4B',
-  },
-  actionValue: {
-    fontSize: 14,
-    fontFamily: 'Outfit_800ExtraBold',
-    color: COLORS.accent,
+  statLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
     marginTop: 2,
   },
-  actionDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: COLORS.border,
-  },
 
-  // Refer Banner Style
+  // Refer Card
   referCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FF6B6B',
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.md,
-    borderRadius: 20,
+    backgroundColor: '#e11d48',
+    borderRadius: 16,
     padding: 16,
-    gap: 12,
-    ...SHADOW.sm,
-  },
-  referDetails: {
-    flex: 1,
-  },
-  referTitle: { fontSize: 15, fontFamily: 'Outfit_700Bold', color: '#FFFFFF' },
-  referDesc: { fontSize: 11, fontFamily: 'Outfit_400Regular', color: '#FFFFFF', opacity: 0.9, marginTop: 2 },
-  referActionBtn: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  referActionText: { color: '#FF6B6B', fontFamily: 'Outfit_700Bold', fontSize: 12 },
-
-  // Base list layout components
-  section: { paddingHorizontal: SPACING.md, marginBottom: SPACING.md },
-  sectionTitle: { fontSize: 12, fontFamily: 'Outfit_700Bold', color: COLORS.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 },
-  addressCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16,
-    borderWidth: 1, borderColor: COLORS.border, ...SHADOW.sm,
-  },
-  addressIcon: { fontSize: 24 },
-  addressType: { fontSize: 11, fontFamily: 'Outfit_700Bold', color: COLORS.textMuted, textTransform: 'uppercase' },
-  addressVal: { fontSize: 13, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B', marginTop: 2, lineHeight: 18 },
-  editText: { fontSize: 13, color: COLORS.primary, fontFamily: 'Outfit_700Bold' },
-
-  // Preference Settings Card
-  menuCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    overflow: 'hidden',
-    ...SHADOW.sm,
-  },
-  menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    gap: 14,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  menuItemIcon: { fontSize: 20, width: 24, textAlign: 'center' },
-  menuItemLabel: { flex: 1, fontSize: 15, fontFamily: 'Outfit_600SemiBold', color: '#1E1F4B' },
-  menuArrow: { fontSize: 18, color: COLORS.textMuted },
-  menuDivider: { height: 1, backgroundColor: COLORS.borderLight, marginLeft: 56 },
+  referBlob: {
+    position: 'absolute',
+    right: -20,
+    top: -20,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  referIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  referTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  referSub: {
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  shareBtnWrap: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  shareBtnText: {
+    color: '#e11d48',
+    fontSize: 12,
+    fontWeight: '800',
+  },
 
-  version: { textAlign: 'center', fontSize: 11, fontFamily: 'Outfit_500Medium', color: COLORS.textMuted, marginTop: SPACING.lg },
+  labelSmall: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94a3b8',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
 
-  // Modals Styling Overlay
+  // Address Card
+  addrCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  addrTile: {
+    width: 40,
+    height: 40,
+    backgroundColor: '#fff1ec',
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: '#f97316'
+  },
+  labelSmallInner: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94a3b8',
+    letterSpacing: 0.5,
+  },
+  addrText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 2,
+  },
+  sectionLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#e11d48',
+  },
+
+  // Settings Card
+  settingsCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    padding: 8,
+  },
+  settingsItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+  },
+  settingsIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  settingsItemTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+
+  // Logout
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#fee2e2',
+    borderRadius: 16,
+    paddingVertical: 14,
+  },
+  logoutBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#ef4444',
+  },
+
+  // Modals
   modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center',
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: 20,
   },
-  modalContent: {
-    width: '90%', maxWidth: 350,
-    backgroundColor: '#fff', borderRadius: 24,
-    padding: 24, alignItems: 'center',
-    ...SHADOW.md,
+  modalContentBase: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    padding: 24,
+    width: '100%',
   },
-  modalTitle: { fontSize: 18, fontFamily: 'Outfit_800ExtraBold', color: '#1E1F4B', marginBottom: 16, textAlign: 'center' },
-  modalMsg: { fontSize: 13, fontFamily: 'Outfit_400Regular', color: COLORS.textSecondary, textAlign: 'center', lineHeight: 18, marginBottom: 20 },
-  modalCloseBtn: { width: '100%', paddingVertical: 12, backgroundColor: COLORS.primary, borderRadius: 12, alignItems: 'center', marginTop: 16 },
-  modalCloseBtnText: { color: '#ffffff', fontSize: 14, fontFamily: 'Outfit_700Bold' },
-
-  // Form Fields Styling
-  formGroup: { marginBottom: 12, width: '100%' },
-  inputLabel: { fontSize: 11, fontFamily: 'Outfit_600SemiBold', color: COLORS.textSecondary, marginBottom: 4 },
+  modalTitle: { fontSize: 20, fontWeight: '900', color: '#0f172a', marginBottom: 8 },
+  modalMsg: { fontSize: 14, color: '#64748b', marginBottom: 16 },
+  formGroup: { marginBottom: 12 },
+  inputLabel: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 },
   input: {
-    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
-    borderRadius: 12, padding: 12, fontSize: 14, fontFamily: 'Outfit_500Medium', color: '#1E1F4B'
+    borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12,
+    paddingHorizontal: 12, height: 44, color: '#0f172a', backgroundColor: '#f8fafc'
   },
-  inputError: { borderColor: COLORS.danger },
-  errorText: { color: COLORS.danger, fontSize: 10, fontFamily: 'Outfit_600SemiBold', marginTop: 4 },
-  
-  phoneInputContainer: { flexDirection: 'row', backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border, borderRadius: 12, overflow: 'hidden' },
-  phonePrefix: { paddingHorizontal: 12, backgroundColor: COLORS.borderLight, justifyContent: 'center', borderRightWidth: 1, borderRightColor: COLORS.border },
-  phonePrefixText: { fontSize: 14, fontFamily: 'Outfit_700Bold', color: COLORS.textSecondary },
-  phoneInput: { flex: 1, padding: 12, fontSize: 14, fontFamily: 'Outfit_500Medium', color: '#1E1F4B' },
-
-  modalActionsRow: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 16 },
+  inputError: { borderColor: '#ef4444' },
+  errorText: { color: '#ef4444', fontSize: 11, marginTop: 4 },
+  modalActionsRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
   modalBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  btnCancel: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border },
-  btnCancelText: { color: COLORS.textSecondary, fontFamily: 'Outfit_700Bold' },
-  btnSave: { backgroundColor: COLORS.primary },
-  btnSaveText: { color: '#fff', fontFamily: 'Outfit_700Bold' },
-
-  // Legals Modal
-  legalText: { fontSize: 12, fontFamily: 'Outfit_400Regular', color: COLORS.textSecondary, lineHeight: 18 },
-  warningEmoji: { fontSize: 44, marginBottom: 8 },
-  
+  btnCancel: { backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0' },
+  btnCancelText: { color: '#64748b', fontWeight: '700' },
+  btnSave: { backgroundColor: '#0f172a' },
+  btnSaveText: { color: '#fff', fontWeight: '700' },
   picOptionBtn: {
-    width: '100%', paddingVertical: 14, borderRadius: 12,
-    backgroundColor: COLORS.primaryLight, alignItems: 'center', marginVertical: 4,
-    borderWidth: 1, borderColor: COLORS.primary + '20',
+    paddingVertical: 14, paddingHorizontal: 16,
+    borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12, marginBottom: 8,
   },
-  picOptionText: { color: COLORS.primary, fontSize: 14, fontFamily: 'Outfit_700Bold' },
-  contactOptionCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14,
-    backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border,
-    borderRadius: 12, marginBottom: 10, width: '100%'
-  },
-  contactIconContainer: {
-    width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF',
-    justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border
-  },
-  contactOptionTitle: { fontSize: 14, fontWeight: '800', color: COLORS.textPrimary },
-  contactOptionDesc: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2, lineHeight: 16 },
-  contactOptionStatus: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, marginTop: 4 },
-  
-  // Custom Chat Simulator Styles
-  chatHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingBottom: 12, borderBottomWidth: 1, borderColor: COLORS.border, width: '100%'
-  },
-  chatAgentInfo: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  chatAgentAvatar: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.primary,
-    justifyContent: 'center', alignItems: 'center'
-  },
-  chatAgentAvatarText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  chatAgentName: { fontSize: 13, fontWeight: '800', color: COLORS.textPrimary },
-  chatAgentStatus: { fontSize: 11, color: COLORS.accent, fontWeight: '600', marginTop: 1 },
-  chatCloseBtn: { padding: 6 },
-  chatMessagesContainer: { flex: 1, width: '100%', marginVertical: 10 },
-  chatBubble: {
-    padding: 12, borderRadius: 16, marginVertical: 4, maxWidth: '75%',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05, shadowRadius: 2, elevation: 1,
-  },
-  chatBubbleUser: {
-    backgroundColor: COLORS.primary, alignSelf: 'flex-end',
-    borderTopRightRadius: 2,
-  },
-  chatBubbleAgent: {
-    backgroundColor: COLORS.bgSoft, alignSelf: 'flex-start',
-    borderTopLeftRadius: 2, borderWidth: 1, borderColor: COLORS.border
-  },
-  chatBubbleText: { fontSize: 13, lineHeight: 18 },
-  chatInputFooter: {
-    flexDirection: 'row', gap: 8, paddingTop: 10,
-    borderTopWidth: 1, borderColor: COLORS.border, width: '100%'
-  },
-  chatInput: {
-    flex: 1, backgroundColor: COLORS.bgSoft, borderRadius: 12,
-    paddingHorizontal: 14, paddingVertical: 10, fontSize: 13,
-    color: '#1E1F4B', borderWidth: 1, borderColor: COLORS.border
-  },
-  chatSendBtn: {
-    backgroundColor: COLORS.primary, paddingHorizontal: 18,
-    borderRadius: 12, justifyContent: 'center', alignItems: 'center'
-  },
-  chatSendBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  pulsingCallIconContainer: {
-    width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.primaryLight,
-    justifyContent: 'center', alignItems: 'center', marginBottom: 16,
-    borderWidth: 2, borderColor: COLORS.primary + '30'
-  },
+  picOptionText: { fontSize: 14, fontWeight: '600', color: '#0f172a' }
 });

@@ -48,6 +48,7 @@ import TermsOfServicesScreen from './src/screens/tabs/TermsOfServicesScreen';
 import PrivacyPolicyScreen from './src/screens/tabs/PrivacyPolicyScreen';
 
 // Booking Flow
+import CategoriesScreen from './src/screens/booking/CategoriesScreen';
 import ServiceOptionsScreen from './src/screens/booking/ServiceOptionsScreen';
 import BookingFlowScreen from './src/screens/booking/BookingFlowScreen';
 import SearchingProScreen from './src/screens/booking/SearchingProScreen';
@@ -142,6 +143,7 @@ const linking = {
           Profile: 'profile',
         },
       },
+      Categories: 'categories',
       ServiceOptions: 'service/:categoryId',
       BookingFlow: 'book',
       BookingConfirmed: 'booking-confirmed',
@@ -183,6 +185,7 @@ function AppNavigator() {
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ animation: 'fade' }} />
+            <Stack.Screen name="Categories" component={CategoriesScreen} />
             <Stack.Screen name="ServiceOptions" component={ServiceOptionsScreen} />
             <Stack.Screen name="BookingFlow" component={BookingFlowScreen} />
             <Stack.Screen name="SearchingPro" component={SearchingProScreen} options={{ animation: 'fade' }} />

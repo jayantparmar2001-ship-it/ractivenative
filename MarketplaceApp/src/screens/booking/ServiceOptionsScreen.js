@@ -3,10 +3,10 @@ import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
   TouchableOpacity, Image, Modal,
 } from 'react-native';
+import Svg, { Path, Circle } from 'react-native-svg';
 import { useApp } from '../../context/AppContext';
-import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
-import { BASE_URL } from '../../config/env';
 import { ServiceOptionsSkeleton } from '../../components/Skeleton';
+import { BASE_URL } from '../../config/env';
 
 export default function ServiceOptionsScreen({ route, navigation }) {
   const { categoryId } = route.params;
@@ -61,51 +61,52 @@ export default function ServiceOptionsScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backIcon}>←</Text>
+      {/* Sub Header */}
+      <View style={styles.subHeader}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <Path d="m15 18-6-6 6-6"/>
+          </Svg>
         </TouchableOpacity>
-        <View style={[styles.headerIcon, { backgroundColor: category.colorLight, overflow: 'hidden' }]}>
+        
+        <View style={[styles.tileIcon, { backgroundColor: category.colorLight || '#f1f5f9', overflow: 'hidden' }]}>
           {category.imageUrl ? (
             <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           ) : (
             <Text style={{ fontSize: 24 }}>{category.icon}</Text>
           )}
         </View>
+
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>{category.name}</Text>
-          <Text style={styles.headerSub}>{category.description}</Text>
+          <Text style={styles.subTitle}>{category.name}</Text>
+          <Text style={styles.itemSub}>{category.description || 'Professional services'}</Text>
         </View>
       </View>
 
-      {/* ETA bar */}
-      <View style={styles.etaBar}>
-        <Text style={styles.etaText}>⚡ Pros available · Avg arrival {category.eta}</Text>
-      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pad}>
+        
+        {/* Avail Banner */}
+        <View style={styles.availBanner}>
+          <View style={styles.pulseDot} />
+          <Text style={styles.availText}>Pros available now · Avg arrival {category.eta || '22 min'}</Text>
+        </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-        <Text style={styles.sectionLabel}>Choose a service</Text>
+        <Text style={styles.labelSmall}>CHOOSE A SERVICE</Text>
 
         {category.services.map(service => (
-          <TouchableOpacity
-            key={service.id}
-            style={[styles.serviceCard, selectedService?.id === service.id && styles.serviceCardSelected]}
-            onPress={() => handleSelect(service)}
-            activeOpacity={0.85}
-          >
-            <View style={styles.serviceLeft}>
-              <Text style={styles.serviceName}>{service.name}</Text>
+          <View key={service.id} style={styles.serviceItem}>
+            <View style={styles.serviceInfo}>
+              <Text style={styles.serviceTitle}>{service.name}</Text>
+              <Text style={styles.servicePrice}>₹{service.price}{service.unit === 'hr' ? '/hr' : ''}</Text>
+              
               <Text style={styles.serviceDesc}>{service.desc}</Text>
+              
               {service.duration && (
-                <View style={styles.durationRow}>
-                  {service.duration.map(d => (
-                    <View key={d} style={styles.durationPill}>
-                      <Text style={styles.durationText}>{d}h</Text>
-                    </View>
-                  ))}
+                <View style={styles.serviceMeta}>
+                  <Text style={styles.serviceMetaText}>🕒 {service.duration[0]} hr</Text>
                 </View>
               )}
+
               {service.images && service.images.length > 0 && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                   {service.images.slice(0, 3).map((img, idx) => {
@@ -136,35 +137,52 @@ export default function ServiceOptionsScreen({ route, navigation }) {
                 </View>
               )}
             </View>
-            <View style={styles.serviceRight}>
-              <Text style={styles.servicePrice}>₹{service.price}</Text>
-              <Text style={styles.serviceUnit}>/{service.unit}</Text>
-              <View style={[styles.bookBtn, { backgroundColor: category.color }]}>
-                <Text style={styles.bookBtnText}>Book</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
+            <TouchableOpacity style={styles.addBtn} onPress={() => handleSelect(service)}>
+              <Text style={styles.addBtnText}>Add</Text>
+              <Svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e11d48" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M5 12h14M12 5v14"/>
+              </Svg>
+            </TouchableOpacity>
+          </View>
         ))}
 
-        {/* Why trust us */}
-        <View style={styles.trustBox}>
-          <Text style={styles.trustTitle}>Why choose us?</Text>
-          {[
-            ['🛡️', 'Background verified professionals'],
-            ['📋', 'Fully trained & certified'],
-            ['💰', 'Price match guarantee'],
-            ['🔄', 'Free reschedule up to 30 min before'],
-          ].map(([icon, text]) => (
-            <View key={text} style={styles.trustRow}>
-              <Text style={styles.trustIcon}>{icon}</Text>
-              <Text style={styles.trustText}>{text}</Text>
+        <Text style={styles.labelSmall}>WHY CHOOSE US</Text>
+        <View style={styles.card}>
+          <View style={styles.whyGrid}>
+            <View style={styles.whyItem}>
+              <View style={[styles.whyIcon, { backgroundColor: '#ffe4e6' }]}>
+                <Text style={{fontSize: 16}}>🛡️</Text>
+              </View>
+              <Text style={styles.whyLabel}>Verified pros</Text>
             </View>
-          ))}
+            
+            <View style={styles.whyItem}>
+              <View style={[styles.whyIcon, { backgroundColor: '#dbeafe' }]}>
+                <Text style={{fontSize: 16}}>🎓</Text>
+              </View>
+              <Text style={styles.whyLabel}>Certified & trained</Text>
+            </View>
+            
+            <View style={styles.whyItem}>
+              <View style={[styles.whyIcon, { backgroundColor: '#d1fae5' }]}>
+                <Text style={{fontSize: 16}}>💰</Text>
+              </View>
+              <Text style={styles.whyLabel}>Price match</Text>
+            </View>
+            
+            <View style={styles.whyItem}>
+              <View style={[styles.whyIcon, { backgroundColor: '#fef3c7' }]}>
+                <Text style={{fontSize: 16}}>🔄</Text>
+              </View>
+              <Text style={styles.whyLabel}>Free reschedule</Text>
+            </View>
+          </View>
         </View>
 
-        <View style={{ height: SPACING.xl }} />
+        <View style={{ height: 40 }} />
       </ScrollView>
 
+      {/* Gallery Modal */}
       <Modal
         visible={galleryVisible}
         transparent={true}
@@ -172,21 +190,12 @@ export default function ServiceOptionsScreen({ route, navigation }) {
         onRequestClose={() => setGalleryVisible(false)}
       >
         <View style={styles.modalContainer}>
-          {/* Close button */}
           <TouchableOpacity style={styles.closeBtn} onPress={() => setGalleryVisible(false)}>
             <Text style={styles.closeText}>✕</Text>
           </TouchableOpacity>
-
-          {/* Main active image */}
           {galleryImages.length > 0 && (
             <View style={styles.activeImageWrapper}>
-              <Image
-                source={{ uri: galleryImages[activeImageIndex] }}
-                style={styles.fullImage}
-                resizeMode="contain"
-              />
-
-              {/* Prev / Next controls */}
+              <Image source={{ uri: galleryImages[activeImageIndex] }} style={styles.fullImage} resizeMode="contain" />
               {galleryImages.length > 1 && (
                 <>
                   <TouchableOpacity
@@ -195,7 +204,6 @@ export default function ServiceOptionsScreen({ route, navigation }) {
                   >
                     <Text style={styles.navText}>‹</Text>
                   </TouchableOpacity>
-
                   <TouchableOpacity
                     style={[styles.navBtn, styles.nextBtn]}
                     onPress={() => setActiveImageIndex(prev => (prev + 1) % galleryImages.length)}
@@ -206,35 +214,10 @@ export default function ServiceOptionsScreen({ route, navigation }) {
               )}
             </View>
           )}
-
-          {/* Pagination Counter */}
           {galleryImages.length > 0 && (
             <Text style={styles.counterText}>
               {activeImageIndex + 1} of {galleryImages.length}
             </Text>
-          )}
-
-          {/* Thumbnails row inside modal */}
-          {galleryImages.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.modalThumbScroll}
-              contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
-            >
-              {galleryImages.map((img, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  onPress={() => setActiveImageIndex(idx)}
-                  style={[
-                    styles.modalThumb,
-                    activeImageIndex === idx && styles.modalThumbActive
-                  ]}
-                >
-                  <Image source={{ uri: img }} style={{ width: '100%', height: '100%', borderRadius: 6 }} resizeMode="cover" />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
           )}
         </View>
       </Modal>
@@ -244,51 +227,177 @@ export default function ServiceOptionsScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    padding: SPACING.md, borderBottomWidth: 1, borderColor: COLORS.border,
+  safe: { flex: 1, backgroundColor: '#f8fafc' },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    gap: 12,
   },
-  backBtn: { padding: 4 },
-  backIcon: { fontSize: 22, color: COLORS.textPrimary, fontWeight: '700' },
-  headerIcon: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { fontSize: 17, fontWeight: '800', color: COLORS.textPrimary },
-  headerSub: { fontSize: 12, color: COLORS.textSecondary },
-  etaBar: {
-    backgroundColor: COLORS.accentLight, paddingHorizontal: SPACING.lg,
-    paddingVertical: 8, borderBottomWidth: 1, borderColor: COLORS.accent + '30',
+  backBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  etaText: { fontSize: 13, fontWeight: '700', color: COLORS.accent },
-  list: { padding: SPACING.md },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: COLORS.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: SPACING.sm },
-  serviceCard: {
-    flexDirection: 'row', backgroundColor: COLORS.bg, borderRadius: RADIUS.lg,
-    padding: SPACING.md, marginBottom: SPACING.sm, borderWidth: 1.5, borderColor: COLORS.border,
-    ...SHADOW.sm,
+  tileIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  serviceCardSelected: { borderColor: COLORS.primary, backgroundColor: COLORS.primaryLight },
-  serviceLeft: { flex: 1, paddingRight: SPACING.sm },
-  serviceName: { fontSize: 15, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 4 },
-  serviceDesc: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 18, marginBottom: 8 },
-  durationRow: { flexDirection: 'row', gap: 6 },
-  durationPill: {
-    backgroundColor: COLORS.bgSoft, borderRadius: RADIUS.full,
-    paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1, borderColor: COLORS.border,
+  subTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
   },
-  durationText: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary },
-  serviceRight: { alignItems: 'flex-end', justifyContent: 'space-between' },
-  servicePrice: { fontSize: 20, fontWeight: '900', color: COLORS.textPrimary },
-  serviceUnit: { fontSize: 12, color: COLORS.textMuted, marginTop: -4, marginBottom: 8 },
-  bookBtn: { borderRadius: RADIUS.md, paddingHorizontal: 16, paddingVertical: 8 },
-  bookBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  trustBox: {
-    backgroundColor: COLORS.bgSoft, borderRadius: RADIUS.lg,
-    padding: SPACING.md, marginTop: SPACING.md, borderWidth: 1, borderColor: COLORS.border,
+  itemSub: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
   },
-  trustTitle: { fontSize: 14, fontWeight: '800', color: COLORS.textPrimary, marginBottom: 10 },
-  trustRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  trustIcon: { fontSize: 16 },
-  trustText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '500' },
+  pad: {
+    padding: 20,
+  },
+  availBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    marginBottom: 24,
+  },
+  pulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#3b82f6',
+    marginRight: 12,
+  },
+  availText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1e3a8a',
+  },
+  labelSmall: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94a3b8',
+    letterSpacing: 0.8,
+    marginBottom: 12,
+  },
+  serviceItem: {
+    flexDirection: 'row',
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 16,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  serviceInfo: {
+    flex: 1,
+    paddingRight: 16,
+  },
+  serviceTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  servicePrice: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 8,
+  },
+  serviceDesc: {
+    fontSize: 13,
+    color: '#64748b',
+    lineHeight: 18,
+    marginBottom: 8,
+  },
+  serviceMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  serviceMetaText: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: '#fff1f2',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#ffe4e6',
+  },
+  addBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#e11d48',
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 24,
+  },
+  whyGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  whyItem: {
+    width: '46%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  whyIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  whyLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+  },
   modalContainer: {
     flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.95)',
     justifyContent: 'center', alignItems: 'center',
@@ -315,10 +424,4 @@ const styles = StyleSheet.create({
   nextBtn: { right: 16 },
   navText: { color: '#fff', fontSize: 32, fontWeight: '300' },
   counterText: { color: '#fff', fontSize: 14, fontWeight: '600', marginVertical: 16 },
-  modalThumbScroll: { maxHeight: 80, marginTop: 10, width: '100%' },
-  modalThumb: {
-    width: 60, height: 60, borderRadius: 8, borderWidth: 2, borderColor: 'transparent',
-    overflow: 'hidden', opacity: 0.6,
-  },
-  modalThumbActive: { borderColor: COLORS.primary, opacity: 1 },
 });

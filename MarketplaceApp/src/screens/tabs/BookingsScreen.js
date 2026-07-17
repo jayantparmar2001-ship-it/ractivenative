@@ -1,26 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, SafeAreaView, ScrollView,
-  TouchableOpacity, Alert, Platform, Modal, TextInput, ActivityIndicator,
+  TouchableOpacity, Alert, Platform, Modal, TextInput, ActivityIndicator, Image
 } from 'react-native';
 import { useApp } from '../../context/AppContext';
 import { COLORS, SPACING, RADIUS, SHADOW } from '../../components/theme';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import Svg, { Path, Circle } from 'react-native-svg';
 
 const STATUS_CONFIG = {
-  active: { label: '🟢 Active', bg: COLORS.accentLight, color: COLORS.accent },
-  in_progress: { label: '⚡ In Progress', bg: '#FFF4E6', color: '#FD7E14' },
-  upcoming: { label: '📅 Upcoming', bg: '#EEF0FF', color: COLORS.primary },
-  completed: { label: '✅ Completed', bg: COLORS.bgSoft, color: COLORS.textMuted },
-  cancelled: { label: '❌ Cancelled', bg: '#FFF0F0', color: COLORS.danger },
+  active: { label: 'Active', bgClass: 'bg-emerald', chipClass: 'chip-green', icon: <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> },
+  in_progress: { label: 'In Progress', bgClass: 'bg-blue', chipClass: 'chip-blue', icon: <Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/> },
+  upcoming: { label: 'Upcoming', bgClass: 'bg-blue', chipClass: 'chip-blue', icon: <Path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/> },
+  completed: { label: 'Completed', bgClass: 'bg-emerald', chipClass: 'chip-green', icon: <Path d="M20 6L9 17l-5-5"/> },
+  cancelled: { label: 'Cancelled', bgClass: 'bg-slate', chipClass: 'chip-rose', icon: <Path d="M18 6L6 18M6 6l12 12"/> },
 };
+
+function getTileStyle(bgClass) {
+  switch(bgClass) {
+    case 'bg-blue': return { backgroundColor: '#dbeafe', color: '#2563eb' };
+    case 'bg-emerald': return { backgroundColor: '#d1fae5', color: '#10b981' };
+    case 'bg-slate': return { backgroundColor: '#f1f5f9', color: '#64748b' };
+    default: return { backgroundColor: '#f1f5f9', color: '#64748b' };
+  }
+}
+
+function getChipStyle(chipClass) {
+  switch(chipClass) {
+    case 'chip-blue': return { backgroundColor: '#eff6ff', color: '#3b82f6', borderColor: '#bfdbfe' };
+    case 'chip-green': return { backgroundColor: '#f0fdf4', color: '#22c55e', borderColor: '#bbf7d0' };
+    case 'chip-rose': return { backgroundColor: '#fff1f2', color: '#f43f5e', borderColor: '#fecdd3' };
+    default: return { backgroundColor: '#f8fafc', color: '#64748b', borderColor: '#e2e8f0' };
+  }
+}
 
 function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRating, onRate }) {
   const sc = STATUS_CONFIG[booking.status] || STATUS_CONFIG.upcoming;
+  const tileStyle = getTileStyle(sc.bgClass);
+  const chipStyle = getChipStyle(sc.chipClass);
+  
   const [selectedRating, setSelectedRating] = useState(0);
   const [feedbackText, setFeedbackText] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showRating, setShowRating] = useState(false);
 
   const getFormattedDateTime = () => {
     if (booking.date && booking.time) {
@@ -33,165 +55,133 @@ function BookingCard({ booking, onCancel, onTrack, onCompleteAndPay, existingRat
       try {
         const dateObj = new Date(booking.createdAt);
         if (!isNaN(dateObj.getTime())) {
-          const dateStr = dateObj.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          });
-          const timeStr = dateObj.toLocaleTimeString('en-US', {
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-          });
+          const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          const timeStr = dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
           return `${dateStr} · ${timeStr}`;
         }
-      } catch (e) {
-        console.error(e);
-      }
+      } catch (e) {}
     }
-    return 'Instant Booking · ASAP';
+    return 'Today · ASAP';
   };
 
   return (
-    <View style={styles.card}>
-      {/* Service header */}
-      <View style={styles.cardHeader}>
-        <View style={[styles.cardIcon, { backgroundColor: (booking.categoryColor || '#339AF0') + '20' }]}>
-          <Text style={{ fontSize: 26 }}>{booking.categoryIcon || '🔧'}</Text>
+    <View style={styles.bookingCard}>
+      {/* Booking Top */}
+      <View style={styles.bookingTop}>
+        <View style={[styles.tile, { backgroundColor: tileStyle.backgroundColor }]}>
+          <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={tileStyle.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            {sc.icon}
+          </Svg>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.cardService} numberOfLines={1}>
-            {booking.serviceName || 'General Service Request'}
-          </Text>
-          <Text style={styles.cardDate}>{getFormattedDateTime()}</Text>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.itemTitle} numberOfLines={1}>{booking.serviceName || 'General Service'}</Text>
+          <Text style={styles.itemSub}>{getFormattedDateTime()}</Text>
         </View>
-        <View style={[styles.statusBadge, { backgroundColor: sc.bg }]}>
-          <Text style={[styles.statusText, { color: sc.color }]}>{sc.label}</Text>
+        <View style={[styles.chip, { backgroundColor: chipStyle.backgroundColor }]}>
+          <Text style={[styles.chipText, { color: chipStyle.color }]}>{sc.label}</Text>
         </View>
       </View>
 
-      <View style={styles.divider} />
-
-      {/* Pro info */}
+      {/* Divider */}
       {booking.pro ? (
         <View style={styles.proRow}>
-          <View style={[styles.proAvatar, { backgroundColor: booking.pro.color }]}>
-            <Text style={styles.proAvatarText}>
-              {booking.pro.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
-            </Text>
+          <View style={styles.proLeft}>
+            <Image 
+              source={{ uri: booking.pro.imageUrl || `https://i.pravatar.cc/150?u=${booking.pro.id || 'default'}` }} 
+              style={styles.proAvatar} 
+            />
+            <View>
+              <Text style={styles.proName}>{booking.pro.name}</Text>
+              <Text style={styles.proRatingText}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '4.8'} · Verified Pro</Text>
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.proName}>{booking.pro.name}</Text>
-            <Text style={styles.proRating}>⭐ {booking.pro.rating ? Number(booking.pro.rating).toFixed(1) : '—'} · Verified Pro</Text>
-          </View>
-          <Text style={styles.price}>
-            {booking.price !== null && booking.price !== undefined ? `₹${booking.price}` : 'Price Pending'}
+          <Text style={styles.bookingPrice}>
+            {booking.price !== null && booking.price !== undefined ? `₹${booking.price}` : '₹--'}
           </Text>
         </View>
       ) : (
-        <View style={styles.proRow}>
-          <View style={[styles.proAvatar, { backgroundColor: COLORS.border }]}>
-            <Text style={styles.proAvatarText}>?</Text>
+        <View style={styles.noProRow}>
+          <View style={styles.noProIcon}>
+            <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><Circle cx="9" cy="7" r="4"/><Path d="m17 8 5 5m0-5-5 5"/>
+            </Svg>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.proName}>No Professional Assigned</Text>
-            <Text style={styles.proRating}>Service was not started</Text>
-          </View>
-          <Text style={styles.price}>
-            {booking.price !== null && booking.price !== undefined ? `₹${booking.price}` : 'Price Pending'}
+          <Text style={styles.noProText}>
+            No professional assigned · {booking.price ? 'price confirmed' : 'price pending'}
           </Text>
-        </View>
-      )}
-
-      {/* Start OTP Display */}
-      {booking.startOtp && (booking.status === 'active' || booking.status === 'upcoming') && (
-        <View style={{ backgroundColor: COLORS.bgSoft, padding: SPACING.sm, borderRadius: RADIUS.md, marginTop: SPACING.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border }}>
-          <Text style={{ fontSize: 13, color: COLORS.textSecondary, fontWeight: '600' }}>Provide this OTP to start job:</Text>
-          <Text style={{ fontSize: 18, fontWeight: '900', color: COLORS.primary, letterSpacing: 2 }}>{booking.startOtp}</Text>
         </View>
       )}
 
       {/* Actions */}
-      {booking.status === 'active' && (
-        <TouchableOpacity
-          style={[styles.cancelBtn, { backgroundColor: COLORS.primary, borderColor: COLORS.primary }]}
-          onPress={() => onTrack(booking)}>
-          <Text style={[styles.cancelBtnText, { color: '#fff' }]}>Track: Arriving Soon</Text>
-        </TouchableOpacity>
-      )}
-      {(booking.status === 'upcoming' || booking.status === 'active') && (
-        <TouchableOpacity
-          style={styles.cancelBtn}
-          onPress={() => onCancel(booking)}>
-          <Text style={styles.cancelBtnText}>Cancel Booking</Text>
-        </TouchableOpacity>
-      )}
-      {booking.status === 'in_progress' && (
-        <TouchableOpacity
-          style={[styles.cancelBtn, { backgroundColor: COLORS.accent, borderColor: COLORS.accent }]}
-          onPress={() => onCompleteAndPay(booking)}>
-          <Text style={[styles.cancelBtnText, { color: '#fff' }]}>Complete & Pay</Text>
-        </TouchableOpacity>
-      )}
-      {booking.status === 'completed' && (
-        <View style={styles.completedRatingSection}>
-          {(existingRating || isSubmitted) ? (
-            <View style={styles.ratedStatus}>
-              <View style={styles.ratedHeader}>
-                <Text style={styles.ratedText}>Your Rating:</Text>
-                <View style={styles.ratedStars}>
-                  {[1, 2, 3, 4, 5].map(n => (
-                    <Text key={n} style={{ fontSize: 18, color: n <= (existingRating?.rating || selectedRating) ? COLORS.star : COLORS.textMuted }}>
-                      ★
-                    </Text>
-                  ))}
-                </View>
-              </View>
-              {(existingRating?.feedback || feedbackText) ? (
-                <Text style={styles.ratedFeedback}>"{existingRating?.feedback || feedbackText}"</Text>
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.ratingForm}>
-              <Text style={styles.rateLabel}>Rate this service:</Text>
-              <View style={styles.rateStarsRow}>
-                {[1, 2, 3, 4, 5].map(n => (
-                  <TouchableOpacity key={n} onPress={() => setSelectedRating(n)}>
-                    <Text style={{ fontSize: 26, color: n <= selectedRating ? COLORS.star : COLORS.textMuted }}>
-                      {n <= selectedRating ? '★' : '☆'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+      {booking.status === 'upcoming' || booking.status === 'active' ? (
+        <View style={{ marginTop: 12 }}>
+          <TouchableOpacity style={styles.btnDark} onPress={() => onTrack(booking)}>
+            <Svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: 6}}>
+              <Path d="M12 22s7-7.58 7-12A7 7 0 0 0 5 10c0 4.42 7 12 7 12Z"/><Circle cx="12" cy="10" r="2.5"/>
+            </Svg>
+            <Text style={styles.btnDarkText}>Track Pro</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
-              {selectedRating > 0 && (
-                <View style={styles.feedbackInputContainer}>
-                  <TextInput
-                    style={styles.feedbackInput}
-                    placeholder="Write a brief feedback (optional)..."
-                    placeholderTextColor={COLORS.textMuted}
-                    value={feedbackText}
-                    onChangeText={setFeedbackText}
-                  />
-                  <TouchableOpacity 
-                    style={styles.submitRatingBtn}
-                    disabled={submitting}
-                    onPress={async () => {
-                      setSubmitting(true);
-                      await onRate(booking.id, selectedRating, feedbackText);
-                      setSubmitting(false);
-                      setIsSubmitted(true);
-                    }}
-                  >
-                    {submitting ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={styles.submitRatingBtnText}>Submit</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              )}
+      {booking.status === 'completed' && (
+        <View style={styles.row2}>
+          <TouchableOpacity style={[styles.btnOutline, { flex: 1 }]} onPress={() => onCancel(booking, true)}>
+            <Text style={styles.btnOutlineText}>Book Again</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.btnPrimarySm, { flex: 1 }]} onPress={() => setShowRating(!showRating)}>
+            <Text style={styles.btnPrimarySmText}>Rate & Review</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {booking.status === 'cancelled' && (
+        <View style={{ marginTop: 12 }}>
+          <TouchableOpacity style={styles.btnOutline} onPress={() => onCancel(booking, true)}>
+            <Text style={styles.btnOutlineText}>Rebook</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {showRating && booking.status === 'completed' && (
+        <View style={styles.ratingSection}>
+          <Text style={styles.rateLabel}>Rate your experience:</Text>
+          <View style={styles.rateStarsRow}>
+            {[1, 2, 3, 4, 5].map(n => (
+              <TouchableOpacity key={n} onPress={() => setSelectedRating(n)}>
+                <Text style={{ fontSize: 26, color: n <= (existingRating?.rating || selectedRating) ? '#f59e0b' : '#cbd5e1' }}>
+                  ★
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          
+          {selectedRating > 0 && !(existingRating || isSubmitted) && (
+            <View style={styles.feedbackInputContainer}>
+              <TextInput
+                style={styles.feedbackInput}
+                placeholder="Write a brief feedback..."
+                value={feedbackText}
+                onChangeText={setFeedbackText}
+              />
+              <TouchableOpacity 
+                style={styles.submitRatingBtn}
+                disabled={submitting}
+                onPress={async () => {
+                  setSubmitting(true);
+                  await onRate(booking.id, selectedRating, feedbackText);
+                  setSubmitting(false);
+                  setIsSubmitted(true);
+                }}
+              >
+                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.submitRatingBtnText}>Submit</Text>}
+              </TouchableOpacity>
             </View>
+          )}
+          {(existingRating || isSubmitted) && (
+            <Text style={styles.ratedFeedback}>
+              {existingRating?.feedback || feedbackText ? `"${existingRating?.feedback || feedbackText}"` : 'Thank you for your rating!'}
+            </Text>
           )}
         </View>
       )}
@@ -213,15 +203,11 @@ export default function BookingsScreen({ navigation }) {
 
   useEffect(() => {
     if (!currentUser) return;
-    
-    // Check if there are bookings in progress/active/searching/upcoming
     const hasActiveBookings = upcoming.length > 0;
     if (!hasActiveBookings) return;
-
     const interval = setInterval(() => {
       fetchUserBookings(currentUser.id);
-    }, 4000); // Poll every 4 seconds
-
+    }, 4000);
     return () => clearInterval(interval);
   }, [currentUser, upcoming.length]);
 
@@ -229,13 +215,19 @@ export default function BookingsScreen({ navigation }) {
     try {
       await rateBooking(bookingId, rating, feedback);
     } catch (e) {
-      console.error("Failed to rate booking via API:", e);
+      console.error("Failed to rate booking:", e);
     }
   };
 
   const data = tab === 'upcoming' ? upcoming : past;
 
-  const handleCancel = (booking) => {
+  // We are hacking the onCancel button in 'completed'/'cancelled' status to trigger a 'Book Again' navigation for this demo
+  const handleAction = (booking, isRebook = false) => {
+    if (isRebook) {
+      navigation.navigate('ServiceOptions', { categoryId: booking.category });
+      return;
+    }
+    // Cancel logic
     setSelectedBooking(booking);
     setCancelReason('');
     setSelectedReasonOption('');
@@ -246,169 +238,106 @@ export default function BookingsScreen({ navigation }) {
   const handleConfirmCancel = async () => {
     const finalReason = selectedReasonOption === 'Other' ? cancelReason : selectedReasonOption;
     if (!finalReason) {
-      if (Platform.OS === 'web') {
-        alert("Please select or type a cancellation reason.");
-      } else {
-        Alert.alert("Reason Required", "Please select a cancellation reason.");
-      }
+      Alert.alert("Reason Required", "Please select a cancellation reason.");
       return;
     }
-
     try {
       await cancelBooking(selectedBooking.id);
-      const msg = `Booking cancelled successfully.\nReason: ${finalReason}`;
-      setSuccessMessage(msg);
+      setSuccessMessage(`Booking cancelled successfully.\nReason: ${finalReason}`);
     } catch (err) {
-      if (Platform.OS === 'web') {
-        alert("Failed to cancel booking.");
-      } else {
-        Alert.alert("Error", "Failed to cancel booking.");
-      }
-    }
-  };
-
-  const handleCompleteAndPay = async (booking) => {
-    try {
-      const res = await completeBooking(booking.id);
-      if (res.success) {
-        navigation.navigate('PaymentScreen', { bookingId: booking.id });
-      } else {
-        if (Platform.OS === 'web') {
-          alert(res.error || 'Failed to complete job');
-        } else {
-          Alert.alert('Error', res.error || 'Failed to complete job');
-        }
-      }
-    } catch (err) {
-      if (Platform.OS === 'web') {
-        alert('An unexpected error occurred.');
-      } else {
-        Alert.alert('Error', 'An unexpected error occurred.');
-      }
+      Alert.alert("Error", "Failed to cancel booking.");
     }
   };
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Bookings</Text>
-      </View>
-
-      {/* Tabs */}
-      <View style={styles.tabs}>
-        {[['upcoming', 'Upcoming', upcoming.length], ['past', 'Past', past.length]].map(([key, label, count]) => (
-          <TouchableOpacity key={key} style={[styles.tab, tab === key && styles.tabActive]} onPress={() => setTab(key)}>
-            <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>
-              {label} {count > 0 && <Text style={styles.tabCount}>{count}</Text>}
+      <View style={styles.bookingsHeader}>
+        <Text style={styles.heading}>My Bookings</Text>
+        <View style={styles.tabsContainer}>
+          <TouchableOpacity style={[styles.tabBtn, tab === 'upcoming' && styles.tabBtnActive]} onPress={() => setTab('upcoming')}>
+            <Text style={[styles.tabBtnText, tab === 'upcoming' && styles.tabBtnTextActive]}>
+              Upcoming {upcoming.length > 0 && <Text style={styles.tabCount}>{upcoming.length}</Text>}
             </Text>
           </TouchableOpacity>
-        ))}
+          <TouchableOpacity style={[styles.tabBtn, tab === 'past' && styles.tabBtnActive]} onPress={() => setTab('past')}>
+            <Text style={[styles.tabBtnText, tab === 'past' && styles.tabBtnTextActive]}>
+              Past {past.length > 0 && <Text style={styles.tabCountPast}>{past.length}</Text>}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pad}>
         {data.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>{tab === 'upcoming' ? '📅' : '📋'}</Text>
-            <Text style={styles.emptyTitle}>No {tab} bookings</Text>
-            <Text style={styles.emptySubTitle}>
-              {tab === 'upcoming' ? 'Book a service to see it here' : 'Your completed bookings will show here'}
-            </Text>
-            {tab === 'upcoming' && (
-              <TouchableOpacity style={styles.emptyBtn} onPress={() => navigation.navigate('Home')}>
-                <Text style={styles.emptyBtnText}>Browse Services</Text>
-              </TouchableOpacity>
-            )}
+          <View style={{ alignItems: 'center', paddingVertical: 80 }}>
+            <Text style={{ fontSize: 40 }}>{tab === 'upcoming' ? '📅' : '📋'}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: '#334155', marginTop: 12 }}>No {tab} bookings yet</Text>
           </View>
         ) : (
           data.map(b => (
             <BookingCard 
               key={b.id} 
               booking={b} 
-              onCancel={handleCancel} 
+              onCancel={handleAction} 
               onTrack={(booking) => navigation.navigate('TrackingScreen', { bookingId: booking.id })} 
-              onCompleteAndPay={handleCompleteAndPay}
+              onCompleteAndPay={(booking) => navigation.navigate('PaymentScreen', { bookingId: booking.id })}
               existingRating={b.proRating ? { rating: b.proRating.rating, feedback: b.proRating.feedback } : null}
               onRate={handleRateBooking}
             />
           ))
         )}
-        <View style={{ height: SPACING.xl }} />
       </ScrollView>
 
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={cancelModalVisible}
-        onRequestClose={() => setCancelModalVisible(false)}
-      >
+      {/* Cancellation Modal - kept structurally similar to preserve functionality */}
+      <Modal animationType="fade" transparent={true} visible={cancelModalVisible} onRequestClose={() => setCancelModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             {successMessage ? (
-              <View style={{ alignItems: 'center', paddingVertical: SPACING.md }}>
+              <View style={{ alignItems: 'center', paddingVertical: 16 }}>
                 <View style={styles.checkCircle}>
-                  <Text style={styles.checkIcon}>✓</Text>
+                  <Text style={{ fontSize: 32, color: '#fff', fontWeight: '900' }}>✓</Text>
                 </View>
-                <Text style={styles.modalTitle}>Booking Cancelled</Text>
-                <Text style={[styles.modalSubtitle, { textAlign: 'center', marginVertical: SPACING.sm }]}>
-                  {successMessage}
-                </Text>
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.goBackBtn, { width: '100%', marginTop: SPACING.md }]}
-                  onPress={() => {
-                    setCancelModalVisible(false);
-                    setSuccessMessage('');
-                    setSelectedBooking(null);
-                  }}
-                >
-                  <Text style={styles.goBackBtnText}>Dismiss</Text>
+                <Text style={{ fontSize: 20, fontWeight: '900', color: '#0f172a' }}>Booking Cancelled</Text>
+                <Text style={{ textAlign: 'center', marginTop: 8, color: '#64748b' }}>{successMessage}</Text>
+                <TouchableOpacity style={[styles.btnOutline, { width: '100%', marginTop: 24 }]} onPress={() => {
+                  setCancelModalVisible(false);
+                  setSuccessMessage('');
+                  setSelectedBooking(null);
+                }}>
+                  <Text style={styles.btnOutlineText}>Dismiss</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <>
-                <Text style={styles.modalTitle}>Cancel Booking</Text>
-                <Text style={styles.modalSubtitle}>
-                  Please select a reason to cancel your service for "{selectedBooking?.serviceName}":
-                </Text>
-
+                <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a', marginBottom: 8 }}>Cancel Booking</Text>
+                <Text style={{ fontSize: 13, color: '#64748b', marginBottom: 16 }}>Please select a reason to cancel:</Text>
                 {['Change of mind', 'Professional taking too long', 'Booked by mistake', 'Other'].map(opt => (
                   <TouchableOpacity
                     key={opt}
-                    style={[
-                      styles.optionBtn,
-                      selectedReasonOption === opt && styles.optionBtnSelected
-                    ]}
+                    style={[styles.optionBtn, selectedReasonOption === opt && styles.optionBtnSelected]}
                     onPress={() => setSelectedReasonOption(opt)}
                   >
                     <View style={styles.radioButton}>
                       {selectedReasonOption === opt && <View style={styles.radioButtonSelected} />}
                     </View>
-                    <Text style={styles.optionText}>{opt}</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: '#334155' }}>{opt}</Text>
                   </TouchableOpacity>
                 ))}
-
                 {selectedReasonOption === 'Other' && (
                   <TextInput
                     style={styles.textInput}
                     placeholder="Enter cancellation reason..."
-                    placeholderTextColor={COLORS.textMuted}
                     value={cancelReason}
                     onChangeText={setCancelReason}
                     multiline
                   />
                 )}
-
-                <View style={styles.modalActions}>
-                  <TouchableOpacity
-                    style={[styles.modalBtn, styles.goBackBtn]}
-                    onPress={() => setCancelModalVisible(false)}
-                  >
-                    <Text style={styles.goBackBtnText}>Go Back</Text>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                  <TouchableOpacity style={[styles.btnOutline, { flex: 1 }]} onPress={() => setCancelModalVisible(false)}>
+                    <Text style={styles.btnOutlineText}>Go Back</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalBtn, styles.confirmCancelBtn]}
-                    onPress={handleConfirmCancel}
-                  >
-                    <Text style={styles.confirmCancelBtnText}>Cancel Booking</Text>
+                  <TouchableOpacity style={[styles.btnPrimarySm, { flex: 1, backgroundColor: '#e11d48' }]} onPress={handleConfirmCancel}>
+                    <Text style={styles.btnPrimarySmText}>Cancel</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -421,162 +350,279 @@ export default function BookingsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.bgSoft },
-  header: { padding: SPACING.lg, backgroundColor: COLORS.bg, borderBottomWidth: 1, borderColor: COLORS.border },
-  headerTitle: { fontSize: 22, fontWeight: '900', color: COLORS.textPrimary },
-  tabs: { flexDirection: 'row', backgroundColor: COLORS.bg, borderBottomWidth: 1, borderColor: COLORS.border },
-  tab: { flex: 1, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: COLORS.primary },
-  tabText: { fontSize: 14, fontWeight: '700', color: COLORS.textMuted },
-  tabTextActive: { color: COLORS.primary },
-  tabCount: { fontSize: 12, color: COLORS.primary },
-  list: { padding: SPACING.md },
-  card: {
-    backgroundColor: COLORS.bg, borderRadius: RADIUS.xl, padding: SPACING.md,
-    marginBottom: SPACING.md, borderWidth: 1, borderColor: COLORS.border, ...SHADOW.sm,
+  safe: { flex: 1, backgroundColor: '#f8fafc' },
+  bookingsHeader: {
+    backgroundColor: '#fff',
+    paddingTop: 16,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: SPACING.sm },
-  cardIcon: { width: 46, height: 46, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  cardService: { fontSize: 14, fontWeight: '800', color: COLORS.textPrimary },
-  cardDate: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  statusBadge: { borderRadius: RADIUS.full, paddingHorizontal: 8, paddingVertical: 3 },
-  statusText: { fontSize: 11, fontWeight: '700' },
-  divider: { height: 1, backgroundColor: COLORS.border, marginBottom: SPACING.sm },
-  proRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  proAvatar: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  proAvatarText: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  proName: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary },
-  proRating: { fontSize: 12, color: COLORS.textMuted },
-  price: { fontSize: 18, fontWeight: '900', color: COLORS.textPrimary },
-  cancelBtn: {
-    marginTop: SPACING.sm, borderRadius: RADIUS.md,
-    paddingVertical: 10, alignItems: 'center',
-    borderWidth: 1, borderColor: COLORS.danger + '50', backgroundColor: '#FFF0F0',
+  heading: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#0f172a',
+    letterSpacing: -0.5,
+    marginBottom: 20,
   },
-  cancelBtnText: { color: COLORS.danger, fontWeight: '700', fontSize: 13 },
-  rateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: SPACING.sm },
-  rateLabel: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '600', marginRight: 4 },
-  completedRatingSection: {
-    marginTop: SPACING.sm,
-    paddingTop: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+  tabsContainer: {
+    flexDirection: 'row',
+    gap: 24,
   },
-  ratedStatus: {
-    backgroundColor: COLORS.bgSoft,
-    padding: 12,
-    borderRadius: RADIUS.md,
+  tabBtn: {
+    paddingBottom: 12,
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+  },
+  tabBtnActive: {
+    borderBottomColor: '#0f172a',
+  },
+  tabBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#94a3b8',
+  },
+  tabBtnTextActive: {
+    color: '#0f172a',
+  },
+  tabCount: {
+    color: '#e11d48',
+  },
+  tabCountPast: {
+    color: '#94a3b8',
+  },
+  pad: {
+    padding: 20,
+    paddingTop: 16,
+  },
+  bookingCard: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    padding: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: '#f1f5f9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 12,
   },
-  ratedHeader: {
+  bookingTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 16,
+  },
+  tile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginBottom: 2,
+  },
+  itemSub: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  chip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  chipText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  proRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    borderStyle: 'dashed',
+  },
+  proLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  proAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+  },
+  proName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  proRatingText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  bookingPrice: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  noProRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    borderStyle: 'dashed',
   },
-  ratedText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+  noProIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  ratedStars: {
-    flexDirection: 'row',
-    gap: 2,
-  },
-  ratedFeedback: {
+  noProText: {
     fontSize: 12,
-    color: COLORS.textSecondary,
-    fontStyle: 'italic',
-    marginTop: 6,
+    color: '#64748b',
+    fontWeight: '600',
   },
-  ratingForm: {
-    flexDirection: 'column',
-    gap: 6,
+  row2: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16,
+  },
+  btnDark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0f172a',
+    paddingVertical: 14,
+    borderRadius: 16,
+    width: '100%',
+  },
+  btnDarkText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  btnOutline: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    paddingVertical: 14,
+    borderRadius: 16,
+    width: '100%',
+  },
+  btnOutlineText: {
+    color: '#0f172a',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  btnPrimarySm: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#e11d48',
+    paddingVertical: 14,
+    borderRadius: 16,
+    width: '100%',
+  },
+  btnPrimarySmText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  
+  ratingSection: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  rateLabel: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 8,
   },
   rateStarsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   feedbackInputContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
-    marginTop: 6,
-    width: '100%',
+    marginTop: 12,
   },
   feedbackInput: {
     flex: 1,
-    backgroundColor: COLORS.bgSoft,
+    backgroundColor: '#f8fafc',
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    height: 40,
     fontSize: 13,
-    color: COLORS.textPrimary,
   },
   submitRatingBtn: {
-    backgroundColor: COLORS.accent,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 16,
+    borderRadius: 12,
     justifyContent: 'center',
-    alignItems: 'center',
   },
   submitRatingBtnText: {
     color: '#fff',
-    fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
+    fontSize: 13,
   },
-  empty: { alignItems: 'center', paddingVertical: 60 },
-  emptyEmoji: { fontSize: 56, marginBottom: 14 },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: COLORS.textPrimary },
-  emptySubTitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, textAlign: 'center' },
-  emptyBtn: {
-    marginTop: SPACING.md, backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md, paddingHorizontal: 24, paddingVertical: 12,
+  ratedFeedback: {
+    fontSize: 13,
+    color: '#64748b',
+    fontStyle: 'italic',
+    marginTop: 12,
   },
-  emptyBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+
   modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center', alignItems: 'center', padding: SPACING.md
+    flex: 1, backgroundColor: 'rgba(15,23,42,0.6)',
+    justifyContent: 'center', alignItems: 'center', padding: 20
   },
   modalContent: {
-    backgroundColor: COLORS.bg, borderRadius: RADIUS.xl, padding: SPACING.lg,
-    width: '100%', maxWidth: 400, borderWidth: 1, borderColor: COLORS.border,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25, shadowRadius: 15, elevation: 12,
+    backgroundColor: '#fff', borderRadius: 24, padding: 24,
+    width: '100%', maxWidth: 400,
   },
-  modalTitle: { fontSize: 20, fontWeight: '900', color: COLORS.textPrimary, marginBottom: 6 },
-  modalSubtitle: { fontSize: 13, color: COLORS.textSecondary, lineHeight: 18, marginBottom: SPACING.md },
   optionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 10, paddingHorizontal: 12, borderRadius: RADIUS.md,
-    borderWidth: 1, borderColor: COLORS.border, marginBottom: 8,
+    paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16,
+    borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 8,
   },
-  optionBtnSelected: { borderColor: COLORS.primary, backgroundColor: COLORS.primary + '10' },
+  optionBtnSelected: { borderColor: '#0f172a', backgroundColor: '#f8fafc' },
   radioButton: {
-    width: 18, height: 18, borderRadius: 9, borderWidth: 2,
-    borderColor: COLORS.textMuted, justifyContent: 'center', alignItems: 'center'
+    width: 20, height: 20, borderRadius: 10, borderWidth: 2,
+    borderColor: '#cbd5e1', justifyContent: 'center', alignItems: 'center'
   },
-  radioButtonSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.primary },
-  optionText: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
+  radioButtonSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#0f172a' },
   textInput: {
-    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
-    padding: SPACING.sm, minHeight: 60, marginTop: SPACING.xs, marginBottom: SPACING.md,
-    color: COLORS.textPrimary, fontSize: 14, textAlignVertical: 'top'
+    borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16,
+    padding: 16, minHeight: 80, marginTop: 8,
+    color: '#0f172a', fontSize: 14, textAlignVertical: 'top',
+    backgroundColor: '#f8fafc'
   },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: SPACING.sm },
-  modalBtn: { flex: 1, paddingVertical: 12, borderRadius: RADIUS.md, alignItems: 'center' },
-  goBackBtn: { backgroundColor: COLORS.bgSoft, borderWidth: 1, borderColor: COLORS.border },
-  goBackBtnText: { fontSize: 14, fontWeight: '700', color: COLORS.textSecondary },
-  confirmCancelBtn: { backgroundColor: COLORS.danger },
-  confirmCancelBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
   checkCircle: {
-    width: 60, height: 60, borderRadius: 30,
-    backgroundColor: COLORS.accent, justifyContent: 'center', alignItems: 'center',
-    marginBottom: SPACING.md,
-  },
-  checkIcon: { fontSize: 32, color: '#fff', fontWeight: '900' },
+    width: 64, height: 64, borderRadius: 32,
+    backgroundColor: '#10b981', justifyContent: 'center', alignItems: 'center',
+    marginBottom: 16,
+  }
 });
