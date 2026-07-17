@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   preScreen: {
     flex: 1,
     paddingHorizontal: 28,
-    paddingTop: 60,
+    justifyContent: 'center',
     alignItems: 'flex-start',
   },
   brandTitle: {
