@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Image } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useApp } from '../../context/AppContext';
+import { getCategoryImageUrl } from '../../utils/categoryImages';
 
 export default function CategoriesScreen({ navigation }) {
   const { categories } = useApp();
@@ -25,16 +26,19 @@ export default function CategoriesScreen({ navigation }) {
             <TouchableOpacity 
               key={cat.id} 
               style={styles.catItem}
+              activeOpacity={0.85}
               onPress={() => navigation.navigate('ServiceOptions', { categoryId: cat.id })}
             >
-              <View style={[styles.catIconWrap, { backgroundColor: cat.colorLight || '#f1f5f9' }]}>
-                {cat.imageUrl ? (
-                  <Image source={{ uri: cat.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                ) : (
-                  <Text style={{ fontSize: 24 }}>{cat.icon}</Text>
-                )}
+              <View style={styles.catIconWrap}>
+                <Image
+                  source={{ uri: getCategoryImageUrl(cat) }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
               </View>
-              <Text style={styles.catLabel} numberOfLines={2}>{cat.name}</Text>
+              <View style={styles.catMeta}>
+                <Text style={styles.catLabel} numberOfLines={2}>{cat.name}</Text>
+              </View>
             </TouchableOpacity>
           ))}
         </View>
@@ -75,27 +79,42 @@ const styles = StyleSheet.create({
   catGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-    gap: 16,
+    justifyContent: 'space-between',
+    gap: 12,
   },
   catItem: {
-    width: '30%',
-    alignItems: 'center',
-    marginBottom: 8,
+    width: '31%',
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 12,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
   catIconWrap: {
-    width: 70,
-    height: 70,
-    borderRadius: 20,
+    width: '100%',
+    height: 90,
+    backgroundColor: '#f1f5f9',
+    overflow: 'hidden',
+  },
+  catMeta: {
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    minHeight: 46,
   },
   catLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#0f172a',
     textAlign: 'center',
+    lineHeight: 15,
   },
 });

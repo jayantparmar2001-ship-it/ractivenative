@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useApp } from '../../context/AppContext';
 import { CategoryGridSkeleton } from '../../components/Skeleton';
+import { getCategoryImageUrl } from '../../utils/categoryImages';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -202,16 +203,19 @@ function HomeScreenContent({ navigation }) {
                   <TouchableOpacity
                     key={category.id}
                     style={styles.catItem}
+                    activeOpacity={0.85}
                     onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
                   >
-                    <View style={styles.catIconWrap}>
-                      {category.imageUrl ? (
-                        <Image source={{ uri: category.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-                      ) : (
-                        <Text style={{fontSize: 28}}>{category.icon}</Text>
-                      )}
+                    <View style={styles.catImageWrap}>
+                      <Image
+                        source={{ uri: getCategoryImageUrl(category) }}
+                        style={styles.catFullImage}
+                        resizeMode="cover"
+                      />
                     </View>
-                    <Text style={styles.catName} numberOfLines={2}>{category.name}</Text>
+                    <View style={styles.catMetaArea}>
+                      <Text style={styles.catName} numberOfLines={2}>{category.name}</Text>
+                    </View>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -252,7 +256,6 @@ function HomeScreenContent({ navigation }) {
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
                 {popularServices.map((category, index) => {
-                  const gradientColors = index % 2 === 0 ? ['#fcd34d', '#f97316'] : ['#67e8f9', '#3b82f6'];
                   const badgeText = index % 2 === 0 ? '🔥 Popular' : '✨ New';
                   const badgeColor = index % 2 === 0 ? '#ea580c' : '#2563eb';
                   const price = '₹' + (Math.floor(Math.random() * 500) + 199);
@@ -264,14 +267,14 @@ function HomeScreenContent({ navigation }) {
                       style={styles.bookedCard}
                       onPress={() => navigation.navigate('ServiceOptions', { categoryId: category.id })}
                     >
-                      <LinearGradient colors={gradientColors} start={{x: 0, y: 0}} end={{x: 1, y: 1}} style={styles.bookedCover}>
-                        {category.imageUrl ? (
-                           <Image source={{ uri: category.imageUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} />
-                        ) : (
-                          <Text style={{fontSize: 24}}>{category.icon}</Text>
-                        )}
+                      <View style={styles.bookedCover}>
+                        <Image
+                          source={{ uri: getCategoryImageUrl(category) }}
+                          style={styles.bookedImage}
+                          resizeMode="cover"
+                        />
                         <Text style={[styles.bookedBadge, {color: badgeColor}]}>{badgeText}</Text>
-                      </LinearGradient>
+                      </View>
                       <View style={styles.bookedBody}>
                         <Text style={styles.bookedName}>{category.name}</Text>
                         <View style={styles.bookedMeta}>
@@ -504,32 +507,41 @@ const styles = StyleSheet.create({
     width: '31%',
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 12,
-    alignItems: 'center',
+    overflow: 'hidden',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#e2e8f0',
+    marginBottom: 4,
   },
-  catIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#f8fafc',
+  catImageWrap: {
+    width: '100%',
+    height: 92,
+    backgroundColor: '#f1f5f9',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  catFullImage: {
+    width: '100%',
+    height: '100%',
+  },
+  catMetaArea: {
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
-    overflow: 'hidden'
+    backgroundColor: '#ffffff',
+    minHeight: 46,
   },
   catName: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f172a',
     textAlign: 'center',
-    lineHeight: 14,
+    lineHeight: 15,
   },
   scheduleCard: {
     flexDirection: 'row',
@@ -577,29 +589,34 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   bookedCard: {
-    width: 140,
+    width: 145,
     backgroundColor: '#fff',
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: '#e2e8f0',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 3,
   },
   bookedCover: {
-    height: 80,
+    height: 95,
+    width: '100%',
     position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#f1f5f9',
+    overflow: 'hidden',
+  },
+  bookedImage: {
+    width: '100%',
+    height: '100%',
   },
   bookedBadge: {
     position: 'absolute',
     bottom: 8,
     left: 8,
-    backgroundColor: '#fff',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,

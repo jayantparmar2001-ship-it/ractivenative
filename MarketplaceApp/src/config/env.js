@@ -1,14 +1,9 @@
 // src/config/env.js
 import { Platform } from 'react-native';
 
-export const APP_ENV = 'production'; // 'local' | 'production'
+export const APP_ENV = 'local'; // 'local' | 'production'
 
-const isProduction = APP_ENV === 'production' || (
-  typeof window !== 'undefined' && (
-    window.location.hostname.includes('onrender.com') ||
-    window.location.protocol === 'https:'
-  )
-);
+const isProduction = APP_ENV === 'production';
 
 const prodHost = 'golive-uplo.onrender.com';
 
